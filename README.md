@@ -13,8 +13,8 @@ or embed the editor in your own product.
 [![License: MIT](https://img.shields.io/badge/license-MIT-7c9cff.svg)](LICENSE)
 [![Docker](https://img.shields.io/badge/docker-ghcr.io%2Fmsorkhpar%2Fmark-draw-down-c47cff.svg)](https://github.com/msorkhpar/mark-draw-down/pkgs/container/mark-draw-down)
 
-[**Try it in your browser**](https://msorkhpar.github.io/mark-draw-down/) ·
-[Sample notes](https://msorkhpar.github.io/mark-draw-down/samples/) ·
+[**Try it in your browser**](https://mdd.sorkhpar.dev/) ·
+[Sample notes](https://mdd.sorkhpar.dev/samples/) ·
 [Quick start](#quick-start) ·
 [Embed it](#embed-the-editor-in-your-app) ·
 [AI assistants](#ai-assistants)
@@ -111,13 +111,53 @@ node bin/markdrawdown.js serve --notes ~/notes          # http://127.0.0.1:4655
 
 ### In the browser, with no server
 
-Open **https://msorkhpar.github.io/mark-draw-down/** and pick where your notes live:
+Open **https://mdd.sorkhpar.dev/** and pick where your notes live:
 
 - **A folder** on your computer (Chrome and Edge): the notes stay there as Markdown files.
 - **This browser** (any browser): stored on your device; export them whenever you like.
+- **A GitHub repository**: your notes are committed to a repository you choose, with their history.
 
-Nothing is uploaded anywhere. To host your own copy, fork this repository and enable GitHub Pages with
-"GitHub Actions" as the source; [`pages.yml`](.github/workflows/pages.yml) deploys it.
+Nothing is uploaded anywhere unless you connect GitHub. To host your own copy, fork this repository and enable
+GitHub Pages with "GitHub Actions" as the source; [`pages.yml`](.github/workflows/pages.yml) deploys it.
+
+### Notes in a GitHub repository
+
+Pick **A GitHub repository**, sign in with GitHub, and install the **MarkDrawDown** GitHub App on the repositories
+it may use (choose **Only select repositories**). Then pick one:
+
+- You write as usual; the notes are kept in your browser as you type.
+- **⇡ Commit** sends every change as one commit, with a message you can edit. **⇣ Pull** brings in commits made
+  elsewhere. A note changed in both places keeps your text, with GitHub's next to it to compare.
+- To use another repository, give the app access from the repository list (**＋ Give it a repository**), or create
+  one first with **New repository on GitHub**.
+
+What MarkDrawDown can do with your GitHub account, and what it cannot:
+
+- It sees **only the repositories you gave the app**, and you can take any of them back at any time in your
+  GitHub settings (Applications → Installed GitHub Apps).
+- Its permissions are **contents (read and write) and metadata (read)**. It cannot delete a repository, create one,
+  change settings, or read anything else. It only ever adds commits; it never force-pushes.
+- The sign-in token stays in that browser tab and is sent only to GitHub (and, to renew it, to the sign-in helper).
+
+#### Setting it up for your own copy
+
+Signing in needs the app's secret once, which a page cannot keep, so a small [Cloudflare Worker](worker/auth-worker.js)
+does that step. It stays on Cloudflare's free plan: past the free daily limit it stops answering, it does not bill.
+
+1. **A GitHub App** with the permissions *Contents: read and write* and *Metadata: read* (nothing else), no webhook,
+   *Callback URL* your site's address (e.g. `https://notes.example.com/`), and *Setup URL* the same.
+2. **Turnstile** (Cloudflare dashboard → Turnstile): a widget for your site's domain.
+3. **The Worker**: copy [`worker/wrangler.example.toml`](worker/wrangler.example.toml) to `worker/wrangler.toml`, fill in
+   your domains and the app's client id, then `npx wrangler secret put GITHUB_CLIENT_SECRET`,
+   `npx wrangler secret put TURNSTILE_SECRET` and `npx wrangler deploy`. It runs only on your own domain
+   (`workers_dev = false`), so your firewall rules apply.
+4. **A rate-limit rule** on the Worker's host (Security → WAF → Rate limiting rules; the free plan has one), e.g. 10
+   requests per 10 seconds per IP, then block.
+5. **Your site on a domain of its own** (Settings → Pages → Custom domain, e.g. `notes.example.com`): browser storage is
+   shared by everything on one domain, so the app should not share it with other pages.
+6. **Repository variables** (Settings → Secrets and variables → Actions → Variables): `MDD_GITHUB_CLIENT_ID`,
+   `MDD_GITHUB_APP` (the app's URL name), `MDD_GITHUB_AUTH` (the Worker's address) and `MDD_GITHUB_TURNSTILE` (the
+   widget's site key). The next Pages build shows the GitHub choice.
 
 ## Writing notes
 
@@ -200,7 +240,7 @@ on:
 permissions: { contents: read, pages: write, id-token: write }
 jobs:
   site:
-    uses: msorkhpar/mark-draw-down/.github/workflows/publish-notes.yml@v0.1.3
+    uses: msorkhpar/mark-draw-down/.github/workflows/publish-notes.yml@v0.2.0
     with:
       notes: notes        # the folder with your notes ("." for the whole repository)
       title: My notes
@@ -295,11 +335,11 @@ MarkDrawDown is plain browser scripts with a global `MarkDrawDown` object, so it
 libraries it uses and the bundle (from your own copy of `dist/`, or the CDN), give it a storage, and open notes:
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/msorkhpar/mark-draw-down@cdn-v0.1.3/vendor/codemirror.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/msorkhpar/mark-draw-down@cdn-v0.1.3/vendor/katex.min.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/msorkhpar/mark-draw-down@cdn-v0.1.3/markdrawdown.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/msorkhpar/mark-draw-down@cdn-v0.2.0/vendor/codemirror.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/msorkhpar/mark-draw-down@cdn-v0.2.0/vendor/katex.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/msorkhpar/mark-draw-down@cdn-v0.2.0/markdrawdown.css">
 <!-- marked, prism, katex, mermaid, codemirror, cm-modes from the same vendor/ folder, then: -->
-<script src="https://cdn.jsdelivr.net/gh/msorkhpar/mark-draw-down@cdn-v0.1.3/markdrawdown.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/msorkhpar/mark-draw-down@cdn-v0.2.0/markdrawdown.js"></script>
 <script>
   const editor = MarkDrawDown.createEditor({
     storage: MarkDrawDown.httpStorage("/api/notes/"),   // or your own adapter, see below
@@ -350,6 +390,8 @@ your product. `MarkDrawDown.setTheme("light" | "dark" | "system")` switches the 
   list of safe tags, links to `http(s)`, `mailto` and relative addresses, and pictures are served with a sandbox
   policy. Uploaded pictures must really be PNG, JPEG, GIF or WebP, and are never overwritten.
 - The assistant command runs with the server's permissions.
+- Notes in a GitHub repository: see [what the app can and cannot do](#notes-in-a-github-repository). The page that
+  offers it carries a policy that lets it send data only to GitHub, the sign-in helper and the hosts sketches load from.
 
 ## Development
 

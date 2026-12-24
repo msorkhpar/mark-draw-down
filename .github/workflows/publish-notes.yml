@@ -5,7 +5,7 @@
 #   permissions: { contents: read, pages: write, id-token: write }
 #   jobs:
 #     site:
-#       uses: msorkhpar/mark-draw-down/.github/workflows/publish-notes.yml@v0.1.3
+#       uses: msorkhpar/mark-draw-down/.github/workflows/publish-notes.yml@v0.2.0
 #       with:
 #         notes: notes          # the folder holding the notes (default: the whole repository)
 #         title: My notes
@@ -24,7 +24,7 @@ on:
       markdrawdown-ref:
         description: Which MarkDrawDown to build the site with (a tag, or main)
         type: string
-        default: v0.1.3
+        default: v0.2.0
 jobs:
   build:
     runs-on: ubuntu-latest

@@ -23,6 +23,11 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+        env:   # notes in a GitHub repository, when the repository has these variables (README)
+          MDD_GITHUB_CLIENT_ID: ${{ vars.MDD_GITHUB_CLIENT_ID }}
+          MDD_GITHUB_APP: ${{ vars.MDD_GITHUB_APP }}
+          MDD_GITHUB_AUTH: ${{ vars.MDD_GITHUB_AUTH }}
+          MDD_GITHUB_TURNSTILE: ${{ vars.MDD_GITHUB_TURNSTILE }}
       - name: Assemble the site
         run: |
           mkdir -p _site
