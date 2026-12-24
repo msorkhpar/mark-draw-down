@@ -1,5 +1,5 @@
 // The library: groups, tags, pins, drafts and full-text search, a reader, and the editor for writing.
-import { cdnUrl, demoGifUrl, REPO_URL, VERSION } from "../../core/config";
+import { cdnUrl, REPO_URL, VERSION } from "../../core/config";
 import { exportBundle, exportName, pickFiles, readBundle } from "../../core/export";
 import { type Conflict, message } from "../../core/errors";
 import { importFiles, importReport } from "../../core/import";
@@ -16,6 +16,7 @@ import { defang, draw, show } from "../render";
 import { httpAssistant } from "../storage-http";
 import { themeSwitch } from "../theme";
 import { type AppStorage, LOGO } from "./start";
+import { DEMO_HTML, showDemo } from "./demo";
 
 const HAS: Record<string, [string, string]> = { mermaid: ["◇", "Diagram or chart"], sketch: ["✏", "Sketch"], math: ["∑", "Math"], slides: ["🎞", "Slideshow"], pictures: ["🖼", "Pictures"] };
 const when = (iso: string) => {
@@ -92,7 +93,7 @@ export function library(root: HTMLElement, storage: AppStorage, _options: Record
           <h2>Pick a note, or write a new one</h2>
           <p>Notes are Markdown files with code, math, Mermaid diagrams and charts, slideshows and sketches.
             <kbd>Ctrl</kbd>+<kbd>K</kbd> searches everything, diagram labels included.</p>
-          ${storage.kind === "bundle" ? "" : '<figure class="mdd-demo" data-demo><figcaption>What a note can hold: writing, sketches, diagrams and formulas.</figcaption></figure>'}
+          ${storage.kind === "bundle" ? "" : DEMO_HTML}
         </div>
         <article class="mdd-note" data-note hidden>
           <div class="mdd-note-bar">
@@ -575,19 +576,7 @@ export function library(root: HTMLElement, storage: AppStorage, _options: Record
   A("import").addEventListener("click", () => importer.pick());
   A("switch").addEventListener("click", () => location.reload());
 
-  // ---- The demo, where no note is open yet: what the editor does, without a trip to the README ----
-  const demo = root.querySelector<HTMLElement>("[data-demo]");
-  if (demo) {
-    const gif = () => {
-      const img = el("img") as HTMLImageElement;
-      img.src = demoGifUrl(VERSION); img.alt = "A note being written: text, a sketch with icons, a Mermaid diagram and a formula, shown side by side as they are typed.";
-      img.loading = "lazy"; img.decoding = "async";
-      img.addEventListener("error", () => demo.remove());
-      demo.prepend(img);
-    };
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) demo.prepend(button("▶ Watch the demo", "btn", e => { (e.currentTarget as HTMLElement).remove(); gif(); }));
-    else gif();
-  }
+  showDemo(root);
 
   // ---- Notes in a GitHub repository: how many changes wait, commit them, pull what changed elsewhere ----
   const sync = storage.sync;

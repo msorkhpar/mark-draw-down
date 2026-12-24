@@ -179,3 +179,11 @@ test("the empty view shows the demo, and drops it when it cannot load", async ({
   await expect(page.locator(".mdd-empty")).toBeVisible();
   await expect(page.locator(".mdd-demo")).toHaveCount(0);
 });
+
+// The start screen of the browser-only page (what a visitor of the site sees first) shows it too.
+test("the start screen shows the demo beside the choices", async ({ page }) => {
+  await page.route("https://cdn.jsdelivr.net/gh/msorkhpar/mark-draw-down@v*/docs/media/demo.gif", r => r.fulfill({ contentType: "image/gif", body: Buffer.from("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7", "base64") }));
+  await page.goto(urls.static() + "/");
+  await expect(page.locator(".mdd-start > .mdd-demo img")).toHaveAttribute("src", /@v\d+\.\d+\.\d+\/docs\/media\/demo\.gif$/);
+  await expect(page.getByRole("button", { name: /Keep notes in this browser/ })).toBeVisible();
+});

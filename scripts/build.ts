@@ -2,6 +2,7 @@
 // loads, copied from node_modules: `npm ci` first), node/ (the server and the CLI), and app/index.html.
 // build.js compiles this file into node_modules/.cache/, hence the package two folders up.
 import { buildSync } from "esbuild";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { REPO_URL, VENDOR, VENDOR_LICENSES } from "../src/core/config";
@@ -58,8 +59,12 @@ const policy = github ? '<meta http-equiv="Content-Security-Policy" content="' +
   "connect-src 'self' https://api.github.com " + new URL(github.auth).origin + " https://challenges.cloudflare.com https://esm.sh https://cdn.jsdelivr.net https://raw.githubusercontent.com https://libraries.excalidraw.com data: blob:",
   "frame-src https://challenges.cloudflare.com", "object-src 'none'", "base-uri 'self'", "form-action 'self'",
 ].join("; ") + '">\n' : "";
+// A hash of what the page loads, on its addresses: each deploy is new to browsers, whatever they cached.
+const stamp = crypto.createHash("sha256")
+  .update(fs.readFileSync(path.join(DIST, "markdrawdown.js"))).update(fs.readFileSync(path.join(DIST, "markdrawdown.css")))
+  .digest("hex").slice(0, 10);
 fs.writeFileSync(path.join(ROOT, "app", "index.html"), pageHtml({
-  assets: "dist/", version, attrs: { "data-mode": "auto", ...(github ? { "data-github": JSON.stringify(github) } : {}) },
+  assets: "dist/", version, stamp, attrs: { "data-mode": "auto", ...(github ? { "data-github": JSON.stringify(github) } : {}) },
   head: policy + '<link rel="icon" href="app/favicon.svg" type="image/svg+xml">\n',
 }));
 if (github) console.log("GitHub repositories: on (app " + github.app + ", sign-in helper " + github.auth + ")");

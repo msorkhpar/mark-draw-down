@@ -63,11 +63,15 @@ test("a read-only backend's list says so", async () => {
 test("app/index.html is the page the build writes, loading dist/ by relative, versioned addresses", () => {
   const page = fs.readFileSync(path.join(ROOT, "app", "index.html"), "utf8");
   // Each address carries the version, so a new release is never served from a browser's cache of the last one.
-  const v = "?v=" + JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")).version;
+  // and a hash of the built files, so a new deploy in the same release is not either.
+  const crypto = require("crypto");
+  const stamp = crypto.createHash("sha256").update(fs.readFileSync(path.join(ROOT, "dist", "markdrawdown.js")))
+    .update(fs.readFileSync(path.join(ROOT, "dist", "markdrawdown.css"))).digest("hex").slice(0, 10);
+  const v = "?v=" + JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")).version + "-" + stamp;
   for (const f of ["dist/markdrawdown.css", "dist/markdrawdown.js", "dist/vendor/marked.umd.js"]) assert.ok(page.includes('"' + f + v + '"'), f + v);
   assert.match(page, /data-mode="auto"/);
   assert.match(page, /data-mdd-theme|mddTheme/);
-  assert.strictEqual(page, I.pageHtml({ assets: "dist/", attrs: { "data-mode": "auto" }, head: '<link rel="icon" href="app/favicon.svg" type="image/svg+xml">\n' }));
+  assert.strictEqual(page, I.pageHtml({ assets: "dist/", stamp, attrs: { "data-mode": "auto" }, head: '<link rel="icon" href="app/favicon.svg" type="image/svg+xml">\n' }));
 });
 
 // The export's last script, run with a page that has no MarkDrawDown: a few DOM calls are enough to see what it shows.

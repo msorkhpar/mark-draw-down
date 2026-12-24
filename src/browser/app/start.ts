@@ -5,6 +5,7 @@
 // element.dataset.mode: "auto" (server if there is one, else local) or "bundle".
 import { PAGE_HEADER, REPO_URL } from "../../core/config";
 import { readBundle } from "../../core/export";
+import { DEMO_HTML, showDemo } from "./demo";
 import { memoryBackend } from "../../core/memory-backend";
 import { notesStore } from "../../core/notes-store";
 import type { Backend, Storage } from "../../core/types";
@@ -118,7 +119,9 @@ function chooseLocal(root: HTMLElement, gh: GitHubConfig | null = null, problem 
           <p class="mdd-start-err" data-problem hidden></p>
           <p class="mdd-start-foot">Open an exported <code>.mdd.html</code> file by double-clicking it. <a href="${REPO_URL}" target="_blank" rel="noopener">About MarkDrawDown</a></p>
         </div>
+        ${DEMO_HTML}
       </div>`;
+    showDemo(root);
     root.querySelector(".mdd-start-brand")!.append(themeSwitch());
     const pick = (c: string) => root.querySelector<HTMLButtonElement>('[data-c="' + c + '"]')!;
     let last: Handle | null = null;

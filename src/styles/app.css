@@ -241,3 +241,9 @@ dialog.mdd-commit { width: min(640px, 94vw); }
 .mdd-commit-drop { font-size: .75rem !important; padding: .1rem .5rem !important; white-space: nowrap; }
 dialog.mdd-commit .mdd-commit-all, dialog.mdd-commit .mdd-commit-row label { display: flex; flex-direction: row; text-align: left; }
 dialog.mdd-commit input[type=checkbox] { width: auto; margin: 0; flex: none; }
+/* The demo on the start screen: beside the choices when there is room, below them when not */
+.mdd-start:has(> .mdd-demo) { grid-template-columns: minmax(0, 620px); gap: 2.5rem; align-content: center; justify-content: center; }
+.mdd-start > .mdd-demo { margin: 0; max-width: 100%; }
+@media (min-width: 1200px) {
+  .mdd-start:has(> .mdd-demo) { grid-template-columns: minmax(0, 560px) minmax(0, 760px); align-items: center; }
+}

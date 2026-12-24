@@ -42,6 +42,8 @@ const THEME_BOOT = `<script>(function(d){var t="system";try{t=localStorage.getIt
 export interface PageOptions {
   /** Where the built files are: "dist/", "markdrawdown/", or a CDN address. */
   assets: string; title?: string; version?: string;
+  /** Added to the version on file addresses (a hash of the files): a new build is a new address, even in one release. */
+  stamp?: string;
   /** Attributes of the app's element (data-mode...), and what goes inside it and after it. */
   attrs?: Record<string, string>; inside?: string; after?: string; head?: string;
   /** When the code cannot load (offline): a plain list of the notes inside the page, instead of a blank page. */
@@ -60,7 +62,7 @@ b.replaceChildren(m)})()`;
 export function pageHtml(o: PageOptions): string {
   const a = esc(String(o.assets || "").replace(/\/?$/, "/"));
   // The version on every file's address: a release is a new address, so no browser keeps last release's files.
-  const v = "?v=" + encodeURIComponent(o.version || VERSION);
+  const v = "?v=" + encodeURIComponent((o.version || VERSION) + (o.stamp ? "-" + o.stamp : ""));
   const attrs = Object.entries(o.attrs || {}).map(([k, v]) => " " + k + '="' + esc(v) + '"').join("");
   return `<!DOCTYPE html>
 <html lang="en">
