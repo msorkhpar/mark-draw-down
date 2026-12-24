@@ -5,7 +5,7 @@
 #   permissions: { contents: read, pages: write, id-token: write }
 #   jobs:
 #     site:
-#       uses: msorkhpar/mark-draw-down/.github/workflows/publish-notes.yml@v0.1.1
+#       uses: msorkhpar/mark-draw-down/.github/workflows/publish-notes.yml@v0.1.2
 #       with:
 #         notes: notes          # the folder holding the notes (default: the whole repository)
 #         title: My notes
@@ -24,20 +24,20 @@ on:
       markdrawdown-ref:
         description: Which MarkDrawDown to build the site with (a tag, or main)
         type: string
-        default: v0.1.1
+        default: v0.1.2
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           path: notes-repo
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: msorkhpar/mark-draw-down
           ref: ${{ inputs.markdrawdown-ref }}
           path: markdrawdown
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
       - name: Build MarkDrawDown
@@ -48,7 +48,7 @@ jobs:
           NOTES: ${{ inputs.notes }}
           TITLE: ${{ inputs.title }}
         run: node markdrawdown/bin/markdrawdown.js site --notes "notes-repo/$NOTES" --out _site --title "$TITLE"
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
   deploy:
@@ -59,4 +59,4 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
