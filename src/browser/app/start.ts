@@ -65,6 +65,8 @@ export async function app(root: HTMLElement, options: Record<string, unknown> = 
   root.classList.add("mdd-root");
   document.body.classList.add("markdrawdown-page");
   const mode = root.dataset.mode || "auto";
+  // Back from installing the GitHub App: GitHub adds ?installation_id=…&setup_action=…, which mean nothing here.
+  if (/[?&]setup_action=/.test(location.search)) history.replaceState(null, "", location.pathname + location.hash);
   let storage: AppStorage | undefined;
   if (mode === "bundle") {
     const { title, files } = readBundle(document);

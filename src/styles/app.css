@@ -102,6 +102,10 @@ body.markdrawdown-page {
 .mdd-empty .mdd-logo { width: 64px; height: 64px; opacity: .9; }
 .mdd-empty h2 { color: var(--mdd-ink); margin: 1rem 0 .3rem; }
 .mdd-empty p { max-width: 440px; }
+.mdd-demo { margin: 1.4rem 0 0; max-width: min(720px, 100%); }
+.mdd-demo img { display: block; width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--mdd-card-edge); box-shadow: 0 12px 40px rgb(0 0 0 / .18); }
+.mdd-demo figcaption { margin-top: .6rem; font-size: .85rem; }
+.mdd-demo > .btn { margin-bottom: .4rem; }
 .mdd-empty kbd, .mdd-start kbd { border: 1px solid var(--mdd-card-edge); border-bottom-width: 2px; border-radius: 5px; padding: 0 .3rem; font-size: .8em; }
 .mdd-note { max-width: 920px; margin: 0 auto; padding: 0 2rem 4rem; }
 .mdd-note-bar {

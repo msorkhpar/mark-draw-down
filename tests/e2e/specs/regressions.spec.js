@@ -167,3 +167,15 @@ test("Esc closes the table grid and the palette before the editor", async ({ pag
   await page.keyboard.press("Escape");
   await expect(editor).toBeHidden();
 });
+
+// Where no note is open, the demo shows what the editor does; it hides when it cannot load (offline).
+test("the empty view shows the demo, and drops it when it cannot load", async ({ page }) => {
+  await page.route("https://cdn.jsdelivr.net/gh/msorkhpar/mark-draw-down@v*/docs/media/demo.gif", r => r.fulfill({ contentType: "image/gif", body: Buffer.from("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7", "base64") }));
+  await page.goto(urls.main() + "#");
+  await expect(page.locator(".mdd-empty .mdd-demo img")).toHaveAttribute("src", /@v\d+\.\d+\.\d+\/docs\/media\/demo\.gif$/);
+  await page.unroute("**/demo.gif");
+  await page.route("https://cdn.jsdelivr.net/gh/msorkhpar/mark-draw-down@v*/docs/media/demo.gif", r => r.fulfill({ status: 404, body: "" }));
+  await page.reload();
+  await expect(page.locator(".mdd-empty")).toBeVisible();
+  await expect(page.locator(".mdd-demo")).toHaveCount(0);
+});

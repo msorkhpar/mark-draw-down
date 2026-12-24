@@ -4,6 +4,8 @@ export const VERSION: string = typeof __MDD_VERSION__ === "string" ? __MDD_VERSI
 
 export const REPO_URL = "https://github.com/msorkhpar/mark-draw-down";
 /** MarkDrawDown's built files for a given version, for exports that are sent around. */
+/** The demo of the editor (the README's), pinned to the release: shown where no note is open yet. */
+export const demoGifUrl = (version = VERSION) => "https://cdn.jsdelivr.net/gh/msorkhpar/mark-draw-down@v" + version + "/docs/media/demo.gif";
 export const cdnUrl = (version = VERSION) => "https://cdn.jsdelivr.net/gh/msorkhpar/mark-draw-down@cdn-v" + version + "/";
 
 /** The header every request from the page sends, and the one carrying a note's version (PROTOCOL.md). */
