@@ -30,7 +30,8 @@ jobs:
           cp -r app _site/app
           cp -r dist _site/dist
           node bin/markdrawdown.js site --notes examples/notes --out _site/samples --title "MarkDrawDown sample notes"
-          cp _site/samples/index.html _site/samples.mdd.html
+          # One file that opens anywhere: its code comes from the CDN release, not from this site.
+          node bin/markdrawdown.js export --notes examples/notes --out _site/samples.mdd.html --title "MarkDrawDown sample notes"
           touch _site/.nojekyll
       - uses: actions/upload-pages-artifact@v3
         with:
