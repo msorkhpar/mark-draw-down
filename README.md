@@ -200,7 +200,7 @@ on:
 permissions: { contents: read, pages: write, id-token: write }
 jobs:
   site:
-    uses: msorkhpar/mark-draw-down/.github/workflows/publish-notes.yml@v0.1.0
+    uses: msorkhpar/mark-draw-down/.github/workflows/publish-notes.yml@v0.1.1
     with:
       notes: notes        # the folder with your notes ("." for the whole repository)
       title: My notes
@@ -295,11 +295,11 @@ MarkDrawDown is plain browser scripts with a global `MarkDrawDown` object, so it
 libraries it uses and the bundle (from your own copy of `dist/`, or the CDN), give it a storage, and open notes:
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/msorkhpar/mark-draw-down@cdn-v0.1.0/vendor/codemirror.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/msorkhpar/mark-draw-down@cdn-v0.1.0/vendor/katex.min.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/msorkhpar/mark-draw-down@cdn-v0.1.0/markdrawdown.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/msorkhpar/mark-draw-down@cdn-v0.1.1/vendor/codemirror.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/msorkhpar/mark-draw-down@cdn-v0.1.1/vendor/katex.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/msorkhpar/mark-draw-down@cdn-v0.1.1/markdrawdown.css">
 <!-- marked, prism, katex, mermaid, codemirror, cm-modes from the same vendor/ folder, then: -->
-<script src="https://cdn.jsdelivr.net/gh/msorkhpar/mark-draw-down@cdn-v0.1.0/markdrawdown.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/msorkhpar/mark-draw-down@cdn-v0.1.1/markdrawdown.js"></script>
 <script>
   const editor = MarkDrawDown.createEditor({
     storage: MarkDrawDown.httpStorage("/api/notes/"),   // or your own adapter, see below

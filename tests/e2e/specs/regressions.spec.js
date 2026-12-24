@@ -88,3 +88,12 @@ test.describe("one scrollbar", () => {
     });
   }
 });
+
+// The library styles its own buttons: a host without .btn rules (the standalone app) must not get browser defaults.
+test("the editor's buttons are styled by the library, not the browser", async ({ page }) => {
+  await openApp(page, urls.write(), "welcome.md");
+  await page.locator('[data-a="edit"]').click();
+  const look = await page.locator('dialog[open] button.btn').first().evaluate(b => { const s = getComputedStyle(b); return { radius: parseFloat(s.borderRadius), style: s.borderTopStyle, font: s.fontFamily }; });
+  expect(look.radius, "rounded corners").toBeGreaterThan(0);
+  expect(look.style, "not the outset default border").not.toBe("outset");
+});

@@ -2,22 +2,22 @@
    Colours and shapes are custom properties: a host sets the --mdd-* ones to its own (the defaults are a calm dark
    theme). Every MarkDrawDown dialog has the class "markdrawdown". Buttons use the class "btn"; the rules for it here have no
    more weight than a single class, so a host's own .btn rules, loaded after this file, win. */
-.mdd { color-scheme: var(--mdd-scheme); }
-.mdd [hidden] { display: none !important; }
-.mdd, .mdd * { box-sizing: border-box; }
-:where(.mdd) button, :where(.mdd) select, :where(.mdd) input, :where(.mdd) textarea { font: inherit; color: inherit; }
-:where(.mdd) .btn, :where(.note-view) .btn {
+.markdrawdown { color-scheme: var(--mdd-scheme); }
+.markdrawdown [hidden] { display: none !important; }
+.markdrawdown, .markdrawdown * { box-sizing: border-box; }
+:where(.markdrawdown) button, :where(.markdrawdown) select, :where(.markdrawdown) input, :where(.markdrawdown) textarea { font: inherit; color: inherit; }
+:where(.markdrawdown) .btn, :where(.note-view) .btn {
   display: inline-block; padding: .38rem .8rem; font-weight: 600; font-size: .95rem; text-decoration: none; cursor: pointer;
   color: var(--mdd-ink); background: rgb(var(--mdd-glass) / .06); border: 1px solid var(--mdd-card-edge); border-radius: var(--mdd-r-control);
   transition: transform .15s cubic-bezier(.2, .7, .2, 1), border-color .15s ease, background .15s ease;
 }
-:where(.mdd) .btn:hover, :where(.note-view) .btn:hover { border-color: rgb(var(--mdd-glass) / .28); background: rgb(var(--mdd-glass) / .1); transform: translateY(-1px); text-decoration: none; }
-:where(.mdd) .btn:disabled { opacity: .5; cursor: default; transform: none; }
-:where(.mdd) .btn.primary {
+:where(.markdrawdown) .btn:hover, :where(.note-view) .btn:hover { border-color: rgb(var(--mdd-glass) / .28); background: rgb(var(--mdd-glass) / .1); transform: translateY(-1px); text-decoration: none; }
+:where(.markdrawdown) .btn:disabled { opacity: .5; cursor: default; transform: none; }
+:where(.markdrawdown) .btn.primary {
   background: linear-gradient(135deg, #ffc35c, #ff7a59); color: var(--mdd-on-primary); border-color: transparent;
   box-shadow: 0 6px 20px rgb(var(--mdd-coral) / .35);
 }
-:where(.mdd) .btn.primary:hover { filter: brightness(1.06); }
+:where(.markdrawdown) .btn.primary:hover { filter: brightness(1.06); }
 
 /* syntax colours (Prism's token classes): code blocks and inline code */
 .token.keyword, .token.boolean, .token.important, .token.atrule { color: var(--mdd-syn-keyword); }
