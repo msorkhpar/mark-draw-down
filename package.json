@@ -1,6 +1,6 @@
 {
   "name": "markdrawdown",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Markdown notes that weave text, code, math, diagrams, charts, slideshows and sketches, as a library or on their own",
   "private": true,
   "scripts": {

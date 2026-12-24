@@ -96,4 +96,34 @@ test("the editor's buttons are styled by the library, not the browser", async ({
   const look = await page.locator('dialog[open] button.btn').first().evaluate(b => { const s = getComputedStyle(b); return { radius: parseFloat(s.borderRadius), style: s.borderTopStyle, font: s.fontFamily }; });
   expect(look.radius, "rounded corners").toBeGreaterThan(0);
   expect(look.style, "not the outset default border").not.toBe("outset");
+  // The diagram previews in the palette fit their buttons: no scrollbars.
+  await page.locator('dialog[open] .note-tools [data-palette="diagram"]').click();
+  await expect(page.locator("dialog[open] .pal-diagram").first()).toBeVisible();
+  const overflowing = await page.locator("dialog[open] .pal-diagram").evaluateAll(xs => xs.filter(b => b.scrollWidth > b.clientWidth + 1 || b.scrollHeight > b.clientHeight + 1).length);
+  expect(overflowing, "diagram previews with scrollbars").toBe(0);
+});
+
+// A block button leaves the cursor on an empty line below the block, so pressing it again makes a second block,
+// never one merged into the first.
+test("block buttons pressed twice make two separate blocks", async ({ page }) => {
+  await openApp(page, urls.write(), "welcome.md");
+  await page.locator('[data-a="edit"]').click();
+  await page.waitForFunction(() => { const e = document.querySelector("dialog[open] .CodeMirror"); return e && /tags:/.test(e.CodeMirror.getValue()); });
+  await page.evaluate(() => { const cm = document.querySelector("dialog[open] .CodeMirror").CodeMirror; cm.setValue("Intro line."); cm.setCursor({ line: 0, ch: 3 }); });
+  const diagram = page.locator('dialog[open] .note-tools [data-palette="diagram"]');
+  for (let i = 0; i < 2; i++) {
+    if (!(await page.locator("dialog[open] .pal-diagram").first().isVisible())) await diagram.click();
+    await page.locator("dialog[open] .pal-diagram").first().click();
+  }
+  // Even with the cursor put back inside the first diagram, a new block goes after it.
+  await page.evaluate(() => { const cm = document.querySelector("dialog[open] .CodeMirror").CodeMirror; cm.setCursor({ line: 3, ch: 0 }); });
+  await page.locator("dialog[open] .pal-diagram").first().click();
+  const r = await page.evaluate(() => { const cm = document.querySelector("dialog[open] .CodeMirror").CodeMirror; return { text: cm.getValue(), at: cm.getCursor(), line: cm.getLine(cm.getCursor().line) }; });
+  const lines = r.text.split("\n");
+  const opens = lines.filter(l => l.startsWith("```mermaid")).length, fences = lines.filter(l => l.startsWith("```")).length;
+  expect(opens, r.text).toBe(3);
+  expect(fences, "every block closed: " + r.text).toBe(6);
+  expect(r.line, "cursor on an empty line").toBe("");
+  expect(lines[r.at.line - 1], "right below a block").toBe("```");
+  expect(lines[0], r.text).toBe("Intro line.");
 });

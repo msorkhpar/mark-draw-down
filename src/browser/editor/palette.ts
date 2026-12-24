@@ -35,7 +35,7 @@ export function palette(h: PaletteHost) {
     // stays inside it so the next piece joins it.
     const piece = "    " + item.text!.replace(/\n/g, "\n    ");
     const stayInside = () => { if (!item.pick) cm().setCursor({ line: cm().getCursor().line - 1, ch: Infinity }); };
-    if (openFence(lines) !== "mermaid") { h.place("```mermaid\n" + group.head + "\n" + piece + "\n```", item.pick, true); return stayInside(); }
+    if (openFence(lines) !== "mermaid") { return h.place("```mermaid\n" + group.head + "\n" + piece + "\n```", item.pick, true); }
     const c = cm().getCursor("from"), line = cm().getLine(c.line);
     if (fenceLine(c.line)) { cm().setCursor({ line: c.line, ch: 0 }); h.place(piece + "\n", item.pick); return stayInside(); }   // on the closing fence
     if (line.trim()) { cm().setCursor({ line: c.line, ch: line.length }); return h.place("\n" + piece, item.pick); }

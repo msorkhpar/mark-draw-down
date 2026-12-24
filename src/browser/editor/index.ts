@@ -318,6 +318,13 @@ export function createEditor(options: EditorOptions) {
    * it meets other text. Then selects `pick` inside it, to type over, or leaves the cursor after it. */
   function place(text: string, pick?: string | null, asBlock?: boolean) {
     const c = cm!;
+    // A fenced block (a diagram, sketch, slideshow, code, $$ math) is never put inside another one, and leaves the cursor
+    // on an empty line after it, so the next button doesn't merge two blocks into one.
+    const fenced = !!asBlock && /^(```|~~~|\$\$)/.test(text);
+    if (fenced && !c.somethingSelected()) {
+      const at = c.getCursor().line, around = fences(c.getValue().split("\n")).find(f => at >= f.from && at <= f.to);
+      if (around) c.setCursor({ line: around.to, ch: c.getLine(around.to).length });
+    }
     // A block never splits the line the cursor is in: it goes after it.
     if (asBlock && !c.somethingSelected()) c.setCursor({ line: c.getCursor().line, ch: c.getLine(c.getCursor().line).length });
     const from = c.getCursor("from"), to = c.getCursor("to");
@@ -329,6 +336,13 @@ export function createEditor(options: EditorOptions) {
     }
     const start = c.indexFromPos(from) + pre.length;
     c.replaceSelection(pre + text + post);
+    if (fenced) {
+      const end = c.posFromIndex(start + text.length).line, next = end + 1;
+      if (next > c.lastLine() || c.getLine(next).trim()) c.replaceRange("\n", { line: end, ch: c.getLine(end).length });
+      c.setCursor({ line: next, ch: 0 });
+      c.focus();
+      return;
+    }
     const i = pick ? S.pickAt(text, pick) : -1;
     if (i >= 0) c.setSelection(c.posFromIndex(start + i), c.posFromIndex(start + i + pick!.length));
     else c.setCursor(c.posFromIndex(start + text.length));
