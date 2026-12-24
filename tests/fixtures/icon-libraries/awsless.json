@@ -1,0 +1,30 @@
+{
+"id": "awsless",
+"file": "aws-serverless-icons-v2.excalidrawlib",
+"items": [
+"Lambda",
+"AppSync",
+"APIGateway",
+"DynamoDB",
+"Aurora",
+"EventBridge",
+"SQS",
+"SNS",
+"S3",
+"CloudFront",
+"SES",
+"CloudWatch",
+"StepFunctions",
+"Amplify",
+"Cognito",
+"Kinesis",
+"EFS",
+"WAF",
+"VTL-resolver",
+"JavaScript-resolver",
+"",
+"",
+"",
+""
+]
+}

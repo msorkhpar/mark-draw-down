@@ -1,0 +1,31 @@
+{
+  "name": "markdrawdown",
+  "version": "0.1.0",
+  "description": "Markdown notes that weave text, code, math, diagrams, charts, slideshows and sketches, as a library or on their own",
+  "private": true,
+  "scripts": {
+    "build": "node build.js",
+    "test": "node build.js && node --test tests/*.test.js",
+    "typecheck": "tsc --noEmit",
+    "start": "node bin/markdrawdown.js serve"
+  },
+  "devDependencies": {
+    "@types/codemirror": "^5.60.18",
+    "@types/node": "^24.19.5",
+    "codemirror": "5.65.19",
+    "esbuild": "^0.28.2",
+    "katex": "0.16.22",
+    "marked": "15.0.12",
+    "mermaid": "12.4.1",
+    "prismjs": "1.30.0",
+    "typescript": "^5.9.3"
+  },
+  "license": "MIT",
+  "bin": {
+    "markdrawdown": "bin/markdrawdown.js",
+    "mdd": "bin/markdrawdown.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

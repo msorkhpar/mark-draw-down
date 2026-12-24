@@ -1,0 +1,79 @@
+/* MarkDrawDown's colours and shapes: custom properties a host may set to its own. Dark is the default; the light set
+   applies on <html data-mdd-scheme="light"> (MarkDrawDown.setTheme sets it, following the system for "system").
+   Translucent washes are "r g b" triplets, used as rgb(var(--mdd-glass) / .06). */
+:root {
+  --mdd-scheme: dark;
+  --mdd-ground: #0f1226;      /* the editor's background */
+  --mdd-ground-rgb: 15 18 38;
+  --mdd-raised: #1b2042;      /* bars, fields, code */
+  --mdd-sunk: #13173a;        /* toolbars, the palette, the gutter */
+  --mdd-hover: #232a57;
+  --mdd-pop: #1b2042;         /* menus, dialogs, the narrow sidebar */
+  --mdd-card: rgba(255, 255, 255, .045);
+  --mdd-card-edge: rgba(255, 255, 255, .09);
+  --mdd-ink: #eceefb;
+  --mdd-ink-soft: #b8bedc;
+  --mdd-ink-faint: #8088ab;
+  --mdd-rule: rgba(190, 200, 255, .12);
+  --mdd-active: #ffb547;      /* the pressed switch, unsaved changes, the cursor */
+  --mdd-focus: #ffb547;
+  --mdd-warn-wash: #3b2f1e;
+  --mdd-accent: #2dd4bf;      /* h2, the palette, the table grid */
+  --mdd-link: #4cc9f0;
+  --mdd-quote: #a78bfa;
+  --mdd-on-primary: #1d1330;
+  --mdd-error: #f09a8e;
+  --mdd-warn: #e5c07b;
+  --mdd-ok: #7ee0c9;
+  --mdd-chip: #9ff0e3;
+  --mdd-brand-a: #c9d4ff;
+  --mdd-brand-b: #e2c4ff;
+  --mdd-sketch-bg: #121212;   /* Excalidraw's dark canvas */
+  --mdd-shadow: 1;
+  --mdd-glass: 255 255 255; --mdd-blue: 124 156 255; --mdd-teal: 45 212 191; --mdd-amber: 255 181 71;
+  --mdd-violet: 196 124 255; --mdd-purple: 124 92 255; --mdd-coral: 255 122 89;
+  --mdd-syn-keyword: #c9a0dc; --mdd-syn-string: #a9cf8d; --mdd-syn-number: #e0a36b; --mdd-syn-comment: #858b91;
+  --mdd-syn-class: #7fc8d8; --mdd-syn-function: #e8d08c; --mdd-syn-builtin: #e59f8a; --mdd-syn-annotation: #d7b56d;
+  --mdd-r-tight: 4px;
+  --mdd-r-control: 10px;
+}
+[data-mdd-scheme="light"] {
+  --mdd-scheme: light;
+  --mdd-ground: #f7f8fc;
+  --mdd-ground-rgb: 247 248 252;
+  --mdd-raised: #eceff7;
+  --mdd-sunk: #f0f2f9;
+  --mdd-hover: #e0e6f6;
+  --mdd-pop: #ffffff;
+  --mdd-card: rgba(20, 30, 70, .035);
+  --mdd-card-edge: rgba(20, 30, 70, .13);
+  --mdd-ink: #1c2033;
+  --mdd-ink-soft: #3d4461;
+  --mdd-ink-faint: #646b8a;
+  --mdd-rule: rgba(30, 40, 90, .14);
+  --mdd-active: #b45f00;
+  --mdd-focus: #d97706;
+  --mdd-warn-wash: #fff4e0;
+  --mdd-accent: #0b7d70;
+  --mdd-link: #0a5fb4;
+  --mdd-quote: #6d3fd6;
+  --mdd-error: #b42318;
+  --mdd-warn: #9a5b00;
+  --mdd-ok: #15714a;
+  --mdd-chip: #0a665c;
+  --mdd-brand-a: #4057c9;
+  --mdd-brand-b: #8a3fd1;
+  --mdd-sketch-bg: #ffffff;
+  --mdd-shadow: .3;
+  --mdd-glass: 20 30 70; --mdd-blue: 60 90 220; --mdd-teal: 11 125 112; --mdd-amber: 217 119 6;
+  --mdd-violet: 124 58 237; --mdd-purple: 90 60 220; --mdd-coral: 230 90 60;
+  --mdd-syn-keyword: #8839ef; --mdd-syn-string: #2b7a2f; --mdd-syn-number: #ad5100; --mdd-syn-comment: #6b7280;
+  --mdd-syn-class: #0e6f8a; --mdd-syn-function: #7a5600; --mdd-syn-builtin: #b13a22; --mdd-syn-annotation: #7f6200;
+}
+
+/* the dark / light / auto switch */
+.mdd-theme { display: inline-flex; padding: 2px; gap: 2px; border: 1px solid var(--mdd-card-edge); border-radius: 999px; }
+.mdd-theme-btn { min-width: 2rem; padding: .15rem .45rem; font: inherit; font-size: .8rem; line-height: 1.4; cursor: pointer;
+  color: var(--mdd-ink-soft); background: none; border: 0; border-radius: 999px; }
+.mdd-theme-btn:hover { color: var(--mdd-ink); background: rgb(var(--mdd-glass) / .08); }
+.mdd-theme-btn[aria-pressed="true"] { color: var(--mdd-ink); background: rgb(var(--mdd-blue) / .2); }

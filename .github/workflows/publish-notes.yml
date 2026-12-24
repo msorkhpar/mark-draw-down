@@ -1,0 +1,62 @@
+# Reusable: publish a repository of notes as a read-only MarkDrawDown website on that repository's GitHub Pages.
+# In the notes repository, .github/workflows/notes.yml:
+#
+#   on: { push: { branches: [main] }, workflow_dispatch: {} }
+#   permissions: { contents: read, pages: write, id-token: write }
+#   jobs:
+#     site:
+#       uses: msorkhpar/mark-draw-down/.github/workflows/publish-notes.yml@v0.1.0
+#       with:
+#         notes: notes          # the folder holding the notes (default: the whole repository)
+#         title: My notes
+name: Publish notes
+on:
+  workflow_call:
+    inputs:
+      notes:
+        description: The folder in the calling repository that holds the notes
+        type: string
+        default: "."
+      title:
+        description: The site's title
+        type: string
+        default: Notes
+      markdrawdown-ref:
+        description: Which MarkDrawDown to build the site with (a tag, or main)
+        type: string
+        default: v0.1.0
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: notes-repo
+      - uses: actions/checkout@v4
+        with:
+          repository: msorkhpar/mark-draw-down
+          ref: ${{ inputs.markdrawdown-ref }}
+          path: markdrawdown
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Build MarkDrawDown
+        working-directory: markdrawdown
+        run: npm ci && npm run build
+      - name: Build the site
+        env:
+          NOTES: ${{ inputs.notes }}
+          TITLE: ${{ inputs.title }}
+        run: node markdrawdown/bin/markdrawdown.js site --notes "notes-repo/$NOTES" --out _site --title "$TITLE"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,12 @@
+node_modules
+dist
+site
+.git
+.github
+tests/.out
+tools/mermaid-shots
+*.mdd.html
+PLAN.md
+examples
+docs/media
+tools

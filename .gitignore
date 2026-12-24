@@ -1,0 +1,18 @@
+node_modules/
+tests/.out/
+tools/mermaid-shots
+# Built by `node build.js` (and by the release workflow); never committed.
+dist/
+site/
+*.mdd.html
+!examples/**/*.mdd.html
+
+# Local tool for recording the README media (docs/media/ is committed)
+tools/record-demo/
+
+# Private planning notes
+PLAN.md
+
+# Written by the build
+app/index.html
+docs/media/demo.mp4

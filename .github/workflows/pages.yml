@@ -1,0 +1,46 @@
+# The browser-only app on GitHub Pages: notes stay in the visitor's browser or a folder they pick.
+# Also /samples/, the sample notes as a read-only site. Enable Pages with "GitHub Actions" as the source.
+name: Pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Assemble the site
+        run: |
+          mkdir -p _site
+          cp app/index.html _site/index.html
+          cp -r app _site/app
+          cp -r dist _site/dist
+          node bin/markdrawdown.js site --notes examples/notes --out _site/samples --title "MarkDrawDown sample notes"
+          cp _site/samples/index.html _site/samples.mdd.html
+          touch _site/.nojekyll
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

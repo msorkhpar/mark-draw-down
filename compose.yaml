@@ -1,0 +1,32 @@
+# docker compose up -d, then open http://markdrawdown.local (or http://localhost) from any device on your network.
+services:
+  markdrawdown:
+    image: ghcr.io/msorkhpar/mark-draw-down:latest
+    build: .                       # or build it from this folder
+    container_name: markdrawdown
+    restart: unless-stopped
+    ports:
+      - "${MDD_HTTP_PORT:-80}:4655"   # port 80 taken? set MDD_HTTP_PORT and add it to the address
+    volumes:
+      - ./notes:/notes             # your notes: Markdown files, folders are groups
+    # The container runs as uid 1000. If your notes folder belongs to someone else, set it here:
+    # user: "1000:1000"
+    environment:
+      # Ask for a password (any user name). Leave empty on a trusted network.
+      MDD_PASSWORD: ${MDD_PASSWORD:-}
+      # Opt-in chat in the editor: a command that reads the request on stdin and prints the note.
+      # The command must exist inside the container (extend the image), see the README.
+      MDD_ASSISTANT: ${MDD_ASSISTANT:-}
+      # MDD_READONLY: "1"      # nobody can change notes from the page
+
+  # Announces markdrawdown.local on your network (multicast DNS), so phones and laptops find it by name.
+  # Host networking lets the announcement reach the network (Linux; remove this service elsewhere).
+  markdrawdown-mdns:
+    image: ghcr.io/msorkhpar/mark-draw-down:latest
+    container_name: markdrawdown-mdns
+    restart: unless-stopped
+    network_mode: host
+    command: ["mdns", "--name", "${MDD_NAME:-markdrawdown}"]
+
+  # The MCP server for an AI assistant runs on demand instead:
+  #   docker compose run --rm -T markdrawdown mcp

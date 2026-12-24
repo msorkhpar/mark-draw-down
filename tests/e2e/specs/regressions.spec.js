@@ -1,0 +1,90 @@
+// Regressions fixed after the refactor: the app under a sub-path, and a second scrollbar.
+const { test, expect, urls, notesDir, uid, rows, row, A, noteBody, editor, ik, openApp, openEditor, editorText, typeAtEnd, exportVia,
+  fromMenu, writeFile, read, until, makePng, expectPicturesLoaded, path, fs } = require("../fixtures");
+
+// E2E_PROXY_WRITE is E2E_WRITE seen through a proxy at /proxy/<port>/ that takes the prefix off (as code-server
+// does). Anything the page asks for at the root (/pictures/..., /notes/...) is a 404 there, and the fixture fails it.
+test.describe("served under a sub-path (/proxy/<port>/)", () => {
+  const base = () => urls.proxyWrite();
+  const disk = rel => path.join(notesDir.write(), rel);
+
+  test("the list and the binary-search slideshow pictures load", async ({ page }) => {
+    await openApp(page, base(), "algorithms/binary-search.md");
+    await expect(page.locator('[data-count="all"]')).not.toHaveText("");
+    await expect(noteBody(page).locator("h1")).toHaveText("Binary search");
+    const imgs = noteBody(page).locator(".slideshow img");
+    await expectPicturesLoaded(noteBody(page).locator(".slideshow"), 3);
+    for (const src of await imgs.evaluateAll(l => l.map(i => i.src))) expect(src).toContain("/proxy/");
+  });
+
+  test("picture upload works and shows", async ({ page }) => {
+    const id = uid(), rel = "e2e/proxy-pic-" + id + ".md";
+    writeFile(disk(rel), "# Proxy pic " + id + "\n\nText.\n");
+    await openApp(page, base(), rel);
+    await openEditor(page);
+    const chooser = page.waitForEvent("filechooser");
+    await ik(page, "picture").click();
+    await (await chooser).setFiles({ name: "proxied.png", mimeType: "image/png", buffer: makePng() });
+    await expect(ik(page, "status")).toHaveText(/Added the picture/);
+    expect(fs.existsSync(disk("pictures/e2e/proxy-pic-" + id + "/proxied.png"))).toBe(true);
+    await expectPicturesLoaded(ik(page, "preview"), 1);
+    await ik(page, "save").click();
+    await expect(ik(page, "status")).toHaveText(/^Saved \d/);
+    await ik(page, "close").click();
+    await expectPicturesLoaded(noteBody(page), 1);
+  });
+
+  test("live events, drafts, the assistant and export work", async ({ page }) => {
+    test.setTimeout(90000);
+    const id = uid(), rel = "e2e/proxy-" + id + ".md";
+    await openApp(page, base());
+    // Events: a file made on disk shows up.
+    writeFile(disk(rel), "# Proxy " + id + "\n\nOriginal.\n");
+    await expect(row(page, "Proxy " + id)).toHaveCount(1, { timeout: 10000 });
+    // Drafts: the banner, then "Use as the note".
+    writeFile(disk(".mdd/drafts/e2e/proxy-" + id + "/20260101T000000Z-beef.md"), "<!-- draft: by=e2e-bot | base=0 | request=r -->\n# Proxy " + id + "\n\nPROXY DRAFT.\n");
+    await page.reload();
+    await row(page, "Proxy " + id).click();
+    await page.locator("[data-drafts]").getByRole("button", { name: "Use as the note" }).click();
+    await expect(editor(page)).toBeVisible();
+    await expect.poll(() => editorText(page)).toContain("PROXY DRAFT.");
+    await until(() => (read(disk(rel)) || "").includes("PROXY DRAFT."), "the draft is saved into the note");
+    // The assistant streams through the proxy.
+    await editor(page).getByRole("button", { name: "✨ Ask" }).click();
+    const panel = page.getByRole("complementary", { name: "Ask" });
+    await panel.getByRole("textbox").fill("Through the proxy");
+    await panel.getByRole("button", { name: "Send" }).click();
+    await expect(panel.locator(".ask-msg.assistant:not(.ask-live)")).toContainText("FAKE-ASSISTANT-DONE", { timeout: 30000 });
+    await ik(page, "close").click();
+    await expect(editor(page)).toBeHidden();
+    // Export downloads through the proxy.
+    const d = await exportVia(page, fromMenu(page), "all", "html");
+    expect(d.name).toMatch(/\.mdd\.html$/);
+    expect(d.data.toString("utf8")).toContain("Proxy " + id);
+  });
+});
+
+test.describe("one scrollbar", () => {
+  // binary-search and bayes have KaTeX (whose hidden MathML used to stretch the page); caching-strategies has a sketch.
+  for (const note of ["algorithms/binary-search.md", "systems/caching-strategies.md", "math/bayes-theorem.md"]) {
+    test("only the reader scrolls on " + note, async ({ page }) => {
+      await openApp(page, urls.main(), note);
+      if (note !== "systems/caching-strategies.md") await expect(noteBody(page).locator(".katex").first()).toBeVisible();
+      await expect(noteBody(page).locator(".mermaid-diagram svg").first()).toBeVisible();
+      await page.waitForTimeout(500);   // diagrams and fonts settle
+      const m = await page.evaluate(() => {
+        const r = document.querySelector("main");
+        return { doc: document.documentElement.scrollHeight, body: document.body.scrollHeight, inner: innerHeight,
+          docW: document.documentElement.scrollWidth, innerW: innerWidth, reader: r.scrollHeight, readerBox: r.clientHeight, overflow: getComputedStyle(r).overflowY };
+      });
+      expect(m.doc, "the page itself does not scroll").toBeLessThanOrEqual(m.inner);
+      expect(m.body).toBeLessThanOrEqual(m.inner);
+      expect(m.docW, "nor sideways").toBeLessThanOrEqual(m.innerW);
+      expect(["auto", "scroll"]).toContain(m.overflow);
+      if (note !== "math/bayes-theorem.md") expect(m.reader, "the reader has more than fits, and scrolls").toBeGreaterThan(m.readerBox);
+      // Scrolling the reader to the end leaves the page where it is.
+      await page.locator("main").evaluate(r => { r.scrollTop = r.scrollHeight; });
+      expect(await page.evaluate(() => scrollY)).toBe(0);
+    });
+  }
+});
