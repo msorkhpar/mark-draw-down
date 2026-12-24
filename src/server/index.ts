@@ -18,4 +18,5 @@ export { assistant, promptOf } from "./assistant";
 export { exportHtml, exportZip, exportDownload, exportFile, site, collect } from "./publish";
 export { mcpServer } from "./mcp";
 export * as mdns from "./mdns";
+export * as github from "../core/github";
 export type * from "../core/types";

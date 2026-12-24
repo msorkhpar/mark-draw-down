@@ -162,6 +162,12 @@ dialog.mdd-dialog::backdrop { background: rgba(5, 7, 20, .6); backdrop-filter: b
 .mdd-choice span { color: var(--mdd-ink-faint); font-size: .9rem; }
 .mdd-start-foot { margin-top: 1.4rem; color: var(--mdd-ink-faint); font-size: .88rem; }
 .mdd-start-foot a { color: var(--mdd-link); }
+.mdd-start-foot .mdd-link { background: none; border: 0; padding: 0; color: var(--mdd-link); font: inherit; cursor: pointer; }
+.mdd-start-foot .mdd-link:hover, a.mdd-where:hover { text-decoration: underline; }
+.mdd-start-err { margin: 1rem 0 0; padding: .6rem .8rem; border-radius: var(--mdd-radius, 10px); background: rgb(var(--mdd-coral) / .12); color: var(--mdd-ink); font-size: .9rem; }
+a.mdd-where { color: var(--mdd-ink-soft, inherit); text-decoration: none; }
+.mdd-badge { display: inline-block; min-width: 1.4em; padding: 0 .35em; margin-left: .2em; border-radius: 999px; background: var(--mdd-active); color: var(--mdd-ground); font-size: .75rem; line-height: 1.4em; text-align: center; }
+.mdd-turnstile [data-box] { min-height: 70px; margin: .8rem 0; }
 
 /* ---- Narrow screens: one pane at a time ---- */
 @media (max-width: 1000px) {

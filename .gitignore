@@ -16,3 +16,5 @@ PLAN.md
 # Written by the build
 app/index.html
 docs/media/demo.mp4
+worker/wrangler.toml
+worker/.wrangler/

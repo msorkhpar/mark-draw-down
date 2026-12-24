@@ -1,0 +1,21 @@
+# Copy to wrangler.toml (ignored by git) and fill in your values. Then, from this folder:
+#   npx wrangler secret put GITHUB_CLIENT_SECRET
+#   npx wrangler secret put TURNSTILE_SECRET
+#   npx wrangler deploy
+name = "markdrawdown-auth"
+main = "auth-worker.js"
+compatibility_date = "2026-12-01"
+
+# Only your own domain: firewall and rate-limit rules apply to it, not to *.workers.dev or preview addresses.
+workers_dev = false
+preview_urls = false
+routes = [{ pattern = "auth.example.com", custom_domain = true }]
+
+[vars]
+# The pages that may use this Worker, and the addresses GitHub may send users back to (the app's own address).
+ALLOWED_ORIGINS = "https://notes.example.com"
+REDIRECT_URIS = "https://notes.example.com/"
+GITHUB_CLIENT_ID = "Iv23li..."
+
+[observability]
+enabled = false

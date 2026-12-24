@@ -49,9 +49,20 @@ buildSync({
   bundle: true, format: "cjs", platform: "node", target: "node20", define, banner: { js: banner }, logLevel: "warning",
 });
 vendor();
+// Notes in a GitHub repository, when this copy is set up for it (README, "Notes in a GitHub repository"): the app's
+// settings on the page, and a policy that lets the page send data only to the hosts it needs.
+const env = process.env;
+const github = env.MDD_GITHUB_CLIENT_ID && env.MDD_GITHUB_APP && env.MDD_GITHUB_AUTH && env.MDD_GITHUB_TURNSTILE
+  ? { clientId: env.MDD_GITHUB_CLIENT_ID, app: env.MDD_GITHUB_APP, auth: env.MDD_GITHUB_AUTH, turnstile: env.MDD_GITHUB_TURNSTILE } : null;
+const policy = github ? '<meta http-equiv="Content-Security-Policy" content="' + [
+  "connect-src 'self' https://api.github.com " + new URL(github.auth).origin + " https://challenges.cloudflare.com https://esm.sh https://cdn.jsdelivr.net https://raw.githubusercontent.com https://libraries.excalidraw.com data: blob:",
+  "frame-src https://challenges.cloudflare.com", "object-src 'none'", "base-uri 'self'", "form-action 'self'",
+].join("; ") + '">\n' : "";
 fs.writeFileSync(path.join(ROOT, "app", "index.html"), pageHtml({
-  assets: "dist/", version, attrs: { "data-mode": "auto" }, head: '<link rel="icon" href="app/favicon.svg" type="image/svg+xml">\n',
+  assets: "dist/", version, attrs: { "data-mode": "auto", ...(github ? { "data-github": JSON.stringify(github) } : {}) },
+  head: policy + '<link rel="icon" href="app/favicon.svg" type="image/svg+xml">\n',
 }));
+if (github) console.log("GitHub repositories: on (app " + github.app + ", sign-in helper " + github.auth + ")");
 // The agent guide carries the full format, so it works with no server: one source, FORMAT.md.
 fs.mkdirSync(path.join(ROOT, "agent-guide", "reference"), { recursive: true });
 fs.writeFileSync(path.join(ROOT, "agent-guide", "reference", "format.md"), fs.readFileSync(path.join(ROOT, "FORMAT.md"), "utf8"));

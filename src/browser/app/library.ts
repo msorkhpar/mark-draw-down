@@ -45,10 +45,13 @@ export function library(root: HTMLElement, storage: AppStorage, _options: Record
       <header class="mdd-top">
         <button type="button" class="mdd-menu-btn mdd-only-narrow" data-a="side" aria-label="Groups and tags">☰</button>
         <a class="mdd-brand" href="#" data-a="home">${LOGO}<span>MarkDrawDown</span></a>
-        ${where ? '<span class="mdd-where" title="Where these notes are">' + esc(where) + "</span>" : ""}
+        ${storage.sync ? '<a class="mdd-where" href="' + esc(storage.sync.url) + '" target="_blank" rel="noopener" title="Open the repository on GitHub">🐙 ' + esc(where) + "</a>"
+          : where ? '<span class="mdd-where" title="Where these notes are">' + esc(where) + "</span>" : ""}
         <label class="mdd-search"><span aria-hidden="true">⌕</span><input type="search" data-a="q" placeholder="Search notes   Ctrl+K" aria-label="Search notes" autocomplete="off"></label>
         <span class="mdd-top-acts">
           <button type="button" class="btn mdd-download" data-a="download" hidden title="Your edits are only in this page until you download the file again">⬇ Download with your edits</button>
+          ${storage.sync ? `<button type="button" class="btn" data-a="pull" title="Bring in commits made elsewhere">⇣ Pull</button>
+          <button type="button" class="btn" data-a="commit" title="Commit your changes to GitHub">⇡ Commit <span class="mdd-badge" data-changes hidden></span></button>` : ""}
           <button type="button" class="btn primary" data-a="new">＋ New note</button>
           <span data-theme></span>
           <span class="mdd-more">
@@ -56,7 +59,7 @@ export function library(root: HTMLElement, storage: AppStorage, _options: Record
             <div class="mdd-pop" data-pop hidden>
               <button type="button" data-a="export">⬇ Export…</button>
               <button type="button" data-a="import">⬆ Import notes</button>
-              <button type="button" data-a="switch" ${storage.kind === "folder" || storage.kind === "browser" ? "" : "hidden"}>⇄ Use other notes</button>
+              <button type="button" data-a="switch" ${storage.kind === "folder" || storage.kind === "browser" || storage.kind === "github" ? "" : "hidden"}>⇄ Use other notes</button>
               <a href="${REPO_URL}#readme" target="_blank" rel="noopener">? Help and the note format</a>
             </div>
           </span>
@@ -109,6 +112,7 @@ export function library(root: HTMLElement, storage: AppStorage, _options: Record
     </div>`;
   const $ = <T extends HTMLElement = HTMLElement>(sel: string) => root.querySelector<T>(sel)!;
   const A = <T extends HTMLElement = HTMLButtonElement>(name: string) => root.querySelector<T>('[data-a="' + name + '"]')!;
+  let countChanges: () => void = () => {};   // set below, for notes in a GitHub repository
   const app = $(".mdd-app");
   $("[data-theme]").replaceWith(themeSwitch());
   const store = makeStore("markdrawdown/" + (storage.kind === "server" ? location.host : storage.kind + ":" + (storage.label || "")) + "/");
@@ -133,6 +137,7 @@ export function library(root: HTMLElement, storage: AppStorage, _options: Record
 
   // ---- Lists ----
   async function refreshList() {
+    if (storage.sync) setTimeout(() => countChanges(), 0);
     const query = { q: state.q, group: state.group, tag: state.tag, sort: state.sort };
     let r: ListResult;
     try { r = await storage.list(query); } catch (e) { $("[data-notes]").innerHTML = '<li class="mdd-msg">Could not load the notes: ' + esc(message(e)) + "</li>"; return; }
@@ -567,6 +572,50 @@ export function library(root: HTMLElement, storage: AppStorage, _options: Record
   A("export-note").addEventListener("click", () => exportNotes());
   A("import").addEventListener("click", () => importer.pick());
   A("switch").addEventListener("click", () => location.reload());
+
+  // ---- Notes in a GitHub repository: how many changes wait, commit them, pull what changed elsewhere ----
+  const sync = storage.sync;
+  countChanges = debounce(async () => {
+    if (!sync) return;
+    const n = await sync.status().then(s => s.added.length + s.changed.length + s.removed.length, () => 0);
+    const badge = root.querySelector<HTMLElement>("[data-changes]")!;
+    badge.textContent = String(n); badge.hidden = !n;
+    A("commit").title = n ? n + " change" + (n > 1 ? "s" : "") + " to commit to GitHub" : "Nothing to commit";
+  }, 800);
+  async function gitError(e: unknown, what: string) {
+    if (sync && e instanceof sync.NeedSignIn) { if (confirm("Your GitHub sign-in ended. Sign in again? Your changes stay in this browser.")) sync.signIn(); return; }
+    if (sync && e instanceof sync.BehindError) { alert("GitHub has commits that are not here yet. Pull first, then commit."); return; }
+    alert(what + ": " + message(e));
+  }
+  if (sync) {
+    countChanges();
+    A("commit").addEventListener("click", async () => {
+      const s = await sync.status();
+      const n = s.added.length + s.changed.length + s.removed.length;
+      if (!n) { alert("Nothing to commit: GitHub has every change."); return; }
+      const lines = [...s.added.map(p => "+ " + p), ...s.changed.map(p => "~ " + p), ...s.removed.map(p => "− " + p)];
+      const v = await ask("Commit " + n + " change" + (n > 1 ? "s" : "") + " to " + sync.repo.owner + "/" + sync.repo.name, [
+        { name: "message", label: "What changed", value: sync.defaultMessage(s), preview: () => lines.slice(0, 12).join("\n") + (lines.length > 12 ? "\n… and " + (lines.length - 12) + " more" : "") },
+      ], "⇡ Commit");
+      if (!v) return;
+      A("commit").setAttribute("disabled", "");
+      try { await sync.commit(v.message || sync.defaultMessage(s)); }
+      catch (e) { await gitError(e, "Not committed"); }
+      finally { A("commit").removeAttribute("disabled"); countChanges(); }
+    });
+    A("pull").addEventListener("click", async () => {
+      A("pull").setAttribute("disabled", "");
+      try {
+        const r = await sync.pull();
+        await storage.refresh?.();
+        await refreshList();
+        if (state.current) await openNote(state.current, { keep: true }).catch(() => {});
+        if (r.conflicts.length) alert("Changed both here and on GitHub, so your text was kept:\n" + r.conflicts.join("\n") + "\n\nGitHub's text is next to each, as a note ending in “.from-github”. Merge what you want, delete that note, then commit.");
+        else if (!r.taken.length) alert("Nothing new on GitHub.");
+      } catch (e) { await gitError(e, "Could not pull"); }
+      finally { A("pull").removeAttribute("disabled"); countChanges(); }
+    });
+  }
   for (const b of root.querySelectorAll<HTMLElement>("[data-view]")) b.addEventListener("click", show_(() => { state.view = b.dataset.view!; state.group = ""; state.tag = ""; }));
   // Links between notes: [text](other.md) opens that note.
   $("[data-body]").addEventListener("click", e => {
