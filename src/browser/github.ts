@@ -135,7 +135,9 @@ export async function openRepo(cfg: GitHubConfig, repo: G.Repo) {
     repo,
     url: "https://github.com/" + repo.owner + "/" + repo.name,
     status: () => G.status(backend, base!),
-    async commit(message: string) { const r = await G.commit(api, repo, backend, base!, message); keep(r.base); return r; },
+    async commit(message: string, only?: string[]) { const r = await G.commit(api, repo, backend, base!, message, only); keep(r.base); return r; },
+    discard: (paths: string[]) => G.discard(api, repo, backend, base!, paths),
+    unused: (s: G.Status) => G.unusedPictures(backend, s),
     async pull() { const r = await G.pull(api, repo, backend, base!); keep(r.base); return r; },
     defaultMessage: G.defaultMessage,
     /** Errors the library tells apart. */

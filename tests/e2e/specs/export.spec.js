@@ -2,7 +2,7 @@
 // An exported file loads the app from a CDN tag that is not published yet, so the tests point it at the static
 // server's /dist/ (which, like the CDN, allows cross-origin font loads).
 const { test, expect, urls, work, uid, rows, row, A, noteBody, editor, ik, openApp, openEditor, typeAtEnd, expectPicturesLoaded,
-  exportVia, fromMenu, localAssets, path, fs } = require("../fixtures");
+  exportVia, fromMenu, localAssets, toastAfter, path, fs } = require("../fixtures");
 
 const TITLES = ["Bayes' theorem", "Binary search", "Caching strategies", "Circuit breaker", "Launch plan", "Sourdough, the simple way", "Welcome to MarkDrawDown"];
 const fileUrl = f => "file://" + f;
@@ -18,17 +18,8 @@ async function exportFromMenu(page) {
   const d = await exportVia(page, fromMenu(page), "all", "html");
   return { ...d, html: d.data.toString("utf8") };
 }
-// Accepts the next alert and returns its text.
-async function alertAfter(page, action) {
-  const d = page.waitForEvent("dialog");
-  await action();
-  const dlg = await d;
-  const text = dlg.message();
-  await dlg.accept();
-  return text;
-}
 async function importFiles(page, files) {
-  return alertAfter(page, async () => {
+  return toastAfter(page, async () => {
     const chooser = page.waitForEvent("filechooser");
     await A(page, "more").click();
     await A(page, "import").click();

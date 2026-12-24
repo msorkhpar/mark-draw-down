@@ -160,9 +160,11 @@ export const changeCount = (s: Status) => s.added.length + s.changed.length + s.
 
 export class BehindError extends Error { constructor() { super("The repository has newer commits: pull them first."); } }
 
-/** Every change as one commit on the branch. Throws BehindError when the branch has commits the working copy lacks. */
-export async function commit(api: GitHubApi, repo: Repo, backend: Backend, base: Base, message: string): Promise<{ base: Base; commit: string | null; status: Status }> {
-  const s = await status(backend, base);
+/** Every change (or only those in `only`) as one commit on the branch; the others stay waiting. Throws BehindError
+ * when the branch has commits the working copy lacks. */
+export async function commit(api: GitHubApi, repo: Repo, backend: Backend, base: Base, message: string, only?: string[]): Promise<{ base: Base; commit: string | null; status: Status }> {
+  const all = await status(backend, base), keep = (p: string) => !only || only.includes(p);
+  const s: Status = { added: all.added.filter(keep), changed: all.changed.filter(keep), removed: all.removed.filter(keep) };
   if (!changeCount(s)) return { base, commit: null, status: s };
   const head = await api.head(repo);
   if (head !== base.commit) throw new BehindError();
@@ -185,6 +187,26 @@ export async function commit(api: GitHubApi, repo: Repo, backend: Backend, base:
   const sha = await api.commitTree(repo, parent, entries, message);
   if (!(await api.advance(repo, sha))) throw new BehindError();
   return { base: { commit: sha, files }, commit: sha, status: s };
+}
+
+/** Changes undone: the working copy's files back as GitHub has them (a new file removed, an edited or removed one
+ * as it was in the last commit seen). */
+export async function discard(api: GitHubApi, repo: Repo, backend: Backend, base: Base, paths: string[]): Promise<void> {
+  for (const p of paths) {
+    const sha = base.files[p];
+    if (!sha) { await backend.remove(p).catch(() => {}); continue; }
+    const b = await api.blob(repo, sha);
+    await backend.write(p, TEXT.test(p) ? new TextDecoder().decode(b) : b);
+  }
+}
+
+/** Pictures added since the last commit that no note shows any more: a commit should leave them out. */
+export async function unusedPictures(backend: Backend, s: Status): Promise<string[]> {
+  const added = s.added.filter(p => p.startsWith("pictures/"));
+  if (!added.length) return [];
+  let text = "";
+  for (const f of await backend.files()) if (/\.md$/i.test(f.path) && !f.path.startsWith(FILES.drafts)) text += (await backend.read(f.path, "text")) || "";
+  return added.filter(p => !text.includes("/" + p) && !text.includes(encodeURI("/" + p)));
 }
 
 /** The branch's new commits into the working copy. A file changed on both sides keeps the local text; GitHub's is

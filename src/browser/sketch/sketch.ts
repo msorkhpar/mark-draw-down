@@ -30,7 +30,7 @@ import { ELK_URL, EXCALIDRAW_URL, ICON_LIBRARIES, ICON_SETS } from "../../core/c
 import { message } from "../../core/errors";
 import { DRAWING_ADDRESS, pictureFolder } from "../../core/pictures";
 import { esc, slug } from "../../core/text";
-import { el, setStatus } from "../dom";
+import { el, setStatus, toast } from "../dom";
 import type { EditorApi } from "../editor";
 import { resolvedTheme } from "../theme";
 import { contents } from "./contents";
@@ -579,7 +579,7 @@ async function save() {
     else if (s.origin.src!.trim() !== body) placed = host.replaceFence("sketch", s.origin.src!, body);
     redrawFile(file);
     shut();
-    if (!placed) alert("The drawing is saved as " + file + ", but its sketch block was not found in the note. Put this in the note:\n\n" + fence);
+    if (!placed) toast("The drawing is saved as " + file + ", but its sketch block was not found in the note. Copy the block and put it in the note.", { action: ["Copy the block", () => { navigator.clipboard?.writeText(fence).catch(() => {}); }] });
   } catch (e) {
     say("Not saved: " + message(e), "error");
   }

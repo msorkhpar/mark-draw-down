@@ -78,3 +78,64 @@ export function label(labels: Labels | undefined, name: string, fallback: string
   const v = labels && labels[name] != null ? labels[name] : fallback;
   return typeof v === "function" ? v(arg) : v!;
 }
+
+// ---- Toasts: short messages in a corner, instead of the browser's alert() and confirm() ----
+// They sit in the top layer (a popover), so they show above an open dialog too. Errors stay until closed.
+let toasts: HTMLElement | null = null;
+function toastBox(): HTMLElement {
+  if (toasts && toasts.isConnected) return toasts;
+  toasts = el("div", "markdrawdown mdd-toasts");
+  toasts.setAttribute("popover", "manual");
+  toasts.setAttribute("role", "status");
+  toasts.setAttribute("aria-live", "polite");
+  document.body.append(toasts);
+  return toasts;
+}
+function raise(box: HTMLElement) {
+  const b = box as HTMLElement & { showPopover?: () => void };
+  try { if (b.showPopover) { if (b.matches(":popover-open")) b.hidePopover(); b.showPopover(); } } catch { /* shown in place */ }
+}
+export interface ToastOptions {
+  kind?: "ok" | "info" | "error";
+  /** A button in the toast, e.g. ["Sign in", fn]; pressing it closes the toast. */
+  action?: [string, () => void];
+  /** How long it stays, in ms (errors and toasts with an action stay until closed: 0). */
+  ms?: number;
+  /** More lines, shown smaller (a list of notes). */
+  detail?: string[];
+}
+export function toast(text: string, o: ToastOptions = {}): () => void {
+  const box = toastBox(), t = el("div", "mdd-toast " + (o.kind || "info"));
+  t.setAttribute("role", o.kind === "error" ? "alert" : "status");
+  t.append(el("p", "mdd-toast-text", text));
+  if (o.detail?.length) {
+    const ul = el("ul", "mdd-toast-detail");
+    for (const d of o.detail.slice(0, 8)) ul.append(el("li", "", d));
+    if (o.detail.length > 8) ul.append(el("li", "", "… and " + (o.detail.length - 8) + " more"));
+    t.append(ul);
+  }
+  const acts = el("div", "mdd-toast-acts");
+  const close = () => { t.classList.add("leaving"); setTimeout(() => { t.remove(); if (!box.children.length) try { box.hidePopover?.(); } catch { /* gone */ } }, 180); };
+  if (o.action) acts.append(button(o.action[0], "btn primary", () => { close(); o.action![1](); }));
+  acts.append(button("✕", "btn mdd-toast-x", close, "Close"));
+  t.append(acts);
+  box.append(t);
+  raise(box);
+  const ms = o.ms ?? (o.kind === "error" || o.action ? 0 : 4500);
+  if (ms) setTimeout(close, ms);
+  return close;
+}
+/** A question in a toast, not a blocking confirm(): true when the user picks `yes`. */
+export function ask2(text: string, yes: string, no = "Cancel"): Promise<boolean> {
+  return new Promise(resolve => {
+    const box = toastBox(), t = el("div", "mdd-toast info ask");
+    t.append(el("p", "mdd-toast-text", text));
+    const acts = el("div", "mdd-toast-acts");
+    const done = (v: boolean) => { t.remove(); if (!box.children.length) try { box.hidePopover?.(); } catch { /* gone */ } resolve(v); };
+    acts.append(button(no, "btn", () => done(false)), button(yes, "btn primary", () => done(true)));
+    t.append(acts);
+    box.append(t);
+    raise(box);
+    (acts.lastElementChild as HTMLElement).focus();
+  });
+}

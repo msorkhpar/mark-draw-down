@@ -112,6 +112,17 @@ function makePng(w = 24, h = 16, rgb = [200, 60, 120]) {
 }
 
 // Every <img> under `scope` has loaded with real pixels.
+/** Does `action`, waits for the toast it shows (dom.ts), closes it, and returns its text. */
+async function toastAfter(page, action) {
+  const before = await page.locator(".mdd-toast").count();
+  await action();
+  const t = page.locator(".mdd-toast").nth(before);
+  await t.waitFor();
+  const text = (await t.locator(".mdd-toast-text").textContent()).trim();
+  await t.locator(".mdd-toast-x").click().catch(() => {});
+  await expect(page.locator(".mdd-toast")).toHaveCount(before);   // gone, so the next call counts right
+  return text;
+}
 async function expectPicturesLoaded(scope, min = 1) {
   const imgs = scope.locator("img");
   await expect.poll(() => imgs.count()).toBeGreaterThanOrEqual(min);
@@ -138,4 +149,4 @@ const fromMenu = page => async () => { await A(page, "more").click(); await A(pa
 const localAssets = (html, baseUrl) => html.replace(/https:\/\/cdn\.jsdelivr\.net\/gh\/msorkhpar\/mark-draw-down@cdn-v[^/"]+\//g, baseUrl + "/dist/");
 
 module.exports = { test, expect, urls, notesDir, work, uid, rows, row, tagFilters, exportVia, fromMenu, A, reader, noteBody, editor, ik, openApp, editorText, openEditor,
-  typeAtEnd, writeFile, read, until, makePng, expectPicturesLoaded, localAssets, path, fs };
+  typeAtEnd, writeFile, read, until, makePng, expectPicturesLoaded, toastAfter, localAssets, path, fs };

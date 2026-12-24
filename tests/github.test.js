@@ -121,3 +121,43 @@ test("the module never calls an endpoint that deletes a repository or changes it
   assert.ok(!/force:\s*true/.test(src), "never force");
   assert.ok(!/\/user\/repos|\/orgs\/|\/collaborators|\/hooks|\/keys|\/actions/.test(src), "no repository creation or settings");
 });
+
+test("commit only the picked changes; the others stay waiting", async () => {
+  const { gh, api, backend } = setup({ "a.md": "A\n", "b.md": "B\n" });
+  let base = await G.clone(api, repo, backend);
+  await backend.write("a.md", "A edited\n");
+  await backend.write("b.md", "B edited\n");
+  await backend.write("pictures/a/shot.png", new Uint8Array([0x89, 0x50, 0x4e, 0x47]));
+  base = (await G.commit(api, repo, backend, base, "Only a", ["a.md"])).base;
+  assert.strictEqual(gh.filesAt("octo/notes")["a.md"], "A edited\n");
+  assert.strictEqual(gh.filesAt("octo/notes")["b.md"], "B\n");
+  assert.deepStrictEqual(await G.status(backend, base), { added: ["pictures/a/shot.png"], changed: ["b.md"], removed: [] });
+  base = (await G.commit(api, repo, backend, base, "The rest")).base;
+  assert.strictEqual(G.changeCount(await G.status(backend, base)), 0);
+  assert.deepStrictEqual(gh.log("octo/notes"), ["The rest", "Only a", "First"]);
+});
+
+test("discard puts back GitHub's version: a new file goes, an edited or removed one returns", async () => {
+  const { api, backend } = setup({ "a.md": "A\n", "b.md": "B\n" });
+  const base = await G.clone(api, repo, backend);
+  await backend.write("a.md", "A edited\n");
+  await backend.remove("b.md");
+  await backend.write("pictures/a/x.png", new Uint8Array([1, 2, 3]));
+  await G.discard(api, repo, backend, base, ["a.md", "b.md", "pictures/a/x.png"]);
+  assert.strictEqual(await backend.read("a.md"), "A\n");
+  assert.strictEqual(await backend.read("b.md"), "B\n");
+  assert.strictEqual(await backend.read("pictures/a/x.png", "bytes"), null);
+  assert.strictEqual(G.changeCount(await G.status(backend, base)), 0);
+});
+
+test("unusedPictures: added pictures no note shows", async () => {
+  const { api, backend } = setup({ "a.md": "A\n" });
+  const base = await G.clone(api, repo, backend);
+  await backend.write("a.md", "![kept](/pictures/a/kept.png)\n");
+  await backend.write("pictures/a/kept.png", new Uint8Array([1]));
+  await backend.write("pictures/a/dropped.png", new Uint8Array([2]));
+  assert.deepStrictEqual(await G.unusedPictures(backend, await G.status(backend, base)), ["pictures/a/dropped.png"]);
+  // Shown by another note: in use, so it stays ticked.
+  await backend.write("b.md", "![again](/pictures/a/dropped.png)\n");
+  assert.deepStrictEqual(await G.unusedPictures(backend, await G.status(backend, base)), []);
+});

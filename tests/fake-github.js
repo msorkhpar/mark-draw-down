@@ -28,7 +28,7 @@ function fakeGitHub(o = {}) {
   /** A commit made elsewhere (another device): changes { path: text|null }. */
   function pushElsewhere(full, changes, message = "Elsewhere") {
     const r = repos.get(full), t = { ...trees.get(commits.get(r.ref).tree) };
-    for (const [p, data] of Object.entries(changes)) if (data == null) delete t[p]; else t[p] = putBlob(Buffer.from(data));
+    for (const [p, data] of Object.entries(changes)) if (data == null) delete t[p]; else t[p] = putBlob(Buffer.isBuffer(data) ? data : Buffer.from(data));
     r.ref = putCommit(putTree(t), r.ref, message);
   }
   function filesAt(full) {
@@ -38,6 +38,7 @@ function fakeGitHub(o = {}) {
     for (const [p, sha] of Object.entries(trees.get(commits.get(r.ref).tree))) out[p] = blobs.get(sha).toString("utf8");
     return out;
   }
+  const rawAt = (full, path) => { const r = repos.get(full); const sha = r.ref && trees.get(commits.get(r.ref).tree)[path]; return sha ? blobs.get(sha) : null; };
   const log = full => { const out = []; for (let c = repos.get(full).ref; c; c = commits.get(c).parent) out.push(commits.get(c).message); return out; };
 
   async function respond(method, url, headers, bodyText) {
@@ -90,7 +91,7 @@ function fakeGitHub(o = {}) {
   }
 
   return {
-    addRepo, pushElsewhere, filesAt, log, calls, repos,
+    addRepo, pushElsewhere, filesAt, rawAt, log, calls, repos,
     async fetch(url, init = {}) {
       const { status, body } = await respond(init.method || "GET", url, init.headers || {}, init.body);
       return new Response(status === 204 ? null : JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });

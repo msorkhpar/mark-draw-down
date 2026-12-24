@@ -1,7 +1,7 @@
 // Features the TypeScript refactor added: title and tags from the reader, the sidebar tag menu, themes, the Export
 // dialog with zips. (mDNS stays test.fixme, see the end.)
 const { test, expect, urls, notesDir, work, uid, rows, row, tagFilters, exportVia, A, noteBody, openApp, writeFile, read, until,
-  expectPicturesLoaded, makePng, path, fs } = require("../fixtures");
+  expectPicturesLoaded, makePng, toastAfter, path, fs } = require("../fixtures");
 
 const disk = rel => path.join(notesDir.write(), rel);
 function ownNote(kind, tags) {
@@ -81,8 +81,10 @@ test.describe("tag menu", () => {
     await openApp(page, urls.write());
     await expect(menuOf(page, tag)).toBeVisible({ timeout: 10000 });
     await menuOf(page, tag).click();
-    page.once("dialog", d => { expect(d.message()).toContain("#" + tag); d.accept(); });
     await page.locator('[data-a="tag-remove"]').click();
+    const ask = page.locator(".mdd-toast.ask");
+    await expect(ask).toContainText("#" + tag);
+    await ask.getByRole("button", { name: "Take it off" }).click();
     await until(() => ![a, b].some(n => (read(disk(n.rel)) || "").includes(tag)), "the tag is gone from both");
     expect(read(disk(a.rel))).toContain("<!-- tags: keep -->");
     expect(read(disk(b.rel))).toContain("# untag-b");
@@ -242,15 +244,12 @@ test.describe("export dialog and zip", () => {
     await page.getByRole("button", { name: /Keep notes in this browser/ }).click();
     await expect(A(page, "q")).toBeVisible();
     const importZip = async () => {
-      const d = page.waitForEvent("dialog");
-      const chooser = page.waitForEvent("filechooser");
-      await A(page, "more").click();
-      await A(page, "import").click();
-      await (await chooser).setFiles(zip);
-      const dlg = await d;
-      const text = dlg.message();
-      await dlg.accept();
-      return text;
+      return toastAfter(page, async () => {
+        const chooser = page.waitForEvent("filechooser");
+        await A(page, "more").click();
+        await A(page, "import").click();
+        await (await chooser).setFiles(zip);
+      });
     };
     expect(await importZip()).toBe("Imported 7 notes, 3 pictures.");
     await expect(rows(page)).toHaveCount(7);

@@ -224,3 +224,20 @@ a.mdd-where { color: var(--mdd-ink-soft, inherit); text-decoration: none; }
 .mdd-radio:has(input:disabled) { opacity: .5; cursor: default; }
 .mdd-radio input { grid-row: span 2; accent-color: var(--mdd-active); }
 .mdd-radio span { grid-column: 2; font-size: .82rem; color: var(--mdd-ink-faint); }
+/* The commit dialog (commit-dialog.ts) */
+dialog.mdd-commit { width: min(640px, 94vw); }
+.mdd-commit-all { display: flex; align-items: center; gap: .5rem; font-size: .85rem; color: var(--mdd-ink-faint); margin: .2rem 0 .3rem; }
+.mdd-commit-list { list-style: none; margin: 0 0 1rem; padding: .2rem; max-height: 46vh; overflow: auto; border: 1px solid var(--mdd-card-edge); border-radius: 10px; }
+.mdd-commit-row { display: flex; align-items: center; gap: .5rem; padding: .3rem .4rem; border-radius: 8px; }
+.mdd-commit-row:hover { background: rgb(var(--mdd-glass) / .06); }
+.mdd-commit-row label { display: flex; align-items: center; gap: .5rem; flex: 1; min-width: 0; margin: 0; cursor: pointer; }
+.mdd-commit-row code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .82rem; }
+.mdd-commit-sign { width: 1em; text-align: center; font-weight: 700; }
+.mdd-commit-row.added .mdd-commit-sign { color: #2fa36b; }
+.mdd-commit-row.changed .mdd-commit-sign { color: var(--mdd-active); }
+.mdd-commit-row.removed .mdd-commit-sign { color: #e5534b; }
+.mdd-commit-what { font-size: .75rem; color: var(--mdd-ink-faint); }
+.mdd-commit-unused { font-size: .72rem; padding: 0 .45rem; border-radius: 999px; background: rgb(var(--mdd-coral) / .15); white-space: nowrap; }
+.mdd-commit-drop { font-size: .75rem !important; padding: .1rem .5rem !important; white-space: nowrap; }
+dialog.mdd-commit .mdd-commit-all, dialog.mdd-commit .mdd-commit-row label { display: flex; flex-direction: row; text-align: left; }
+dialog.mdd-commit input[type=checkbox] { width: auto; margin: 0; flex: none; }

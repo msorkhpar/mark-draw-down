@@ -9,7 +9,8 @@ import { esc, slug as slugOf } from "../../core/text";
 import type { Backend, Change, Draft, Group, ListResult, Note, NoteText, Snippet, Tag } from "../../core/types";
 import { chat } from "../chat";
 import { ask, chipInput, exportDialog, type ExportChoice, metaDialog } from "../dialogs";
-import { button, debounce, download, downloadText, el, filePicker, store as makeStore } from "../dom";
+import { ask2, button, debounce, download, downloadText, el, filePicker, store as makeStore, toast } from "../dom";
+import { commitDialog } from "../commit-dialog";
 import { createEditor } from "../editor";
 import { defang, draw, show } from "../render";
 import { httpAssistant } from "../storage-http";
@@ -340,7 +341,7 @@ export function library(root: HTMLElement, storage: AppStorage, _options: Record
         return NF.withMeta(text, path, { title: meta.title ?? NF.titleOf(text, path), tags: meta.tags ?? p.tags });
       });
     } catch (e) {
-      alert(((e as Conflict)?.conflict ? "The note changed meanwhile (" + path + "). Nothing was written: look at it again and retry." : "Not saved: " + message(e)));
+      toast((e as Conflict)?.conflict ? "The note changed meanwhile (" + path + "). Nothing was written: look at it again and retry." : "Not saved: " + message(e), { kind: "error" });
     }
     changed();
     await refreshList();
@@ -368,7 +369,7 @@ export function library(root: HTMLElement, storage: AppStorage, _options: Record
     changed();
     await refreshList();
     if (state.current) openNote(state.current, { keep: true });
-    if (failed.length) alert("Done, except " + plural(failed.length, "note") + ":\n" + failed.join("\n"));
+    if (failed.length) toast("Done, except " + plural(failed.length, "note") + ":", { kind: "error", detail: failed });
   }
   let menuBox: HTMLElement | null = null;
   function tagMenu(t: Tag, near: HTMLElement) {
@@ -383,9 +384,9 @@ export function library(root: HTMLElement, storage: AppStorage, _options: Record
         const to = v && NF.tagList([v.to])[0];
         if (to && to !== t.tag) retag(t.tag, to);
       }), "tag-rename"),
-      hook(button("Remove tag…", "", () => {
+      hook(button("Remove tag…", "", async () => {
         box.remove();
-        if (confirm("Take #" + t.tag + " off " + plural(t.count, "note") + "? The notes stay.")) retag(t.tag, null);
+        if (await ask2("Take #" + t.tag + " off " + plural(t.count, "note") + "? The notes stay.", "Take it off")) retag(t.tag, null);
       }), "tag-remove"),
     );
     near.after(box);
@@ -430,7 +431,7 @@ export function library(root: HTMLElement, storage: AppStorage, _options: Record
   async function useDraft(path: string, d: Draft, n: NoteText | null) {
     const text = await storage.readDraft!(path, d.id);
     if (text == null) return;
-    if (n && d.base !== "0" && d.base !== n.version && !confirm("The note changed after this draft was written. Use the draft anyway? (Ctrl+Z in the editor takes it back.)")) return;
+    if (n && d.base !== "0" && d.base !== n.version && !(await ask2("The note changed after this draft was written. Use the draft anyway? (Ctrl+Z in the editor takes it back.)", "Use the draft"))) return;
     await ed.open({ path, title: NF.titleOf(text, path) });
     ed.replace(NF.body(text));
     ed.status("The draft is in the editor. Ctrl+Z takes it back; it saves itself like your own typing.", "dirty");
@@ -485,7 +486,7 @@ export function library(root: HTMLElement, storage: AppStorage, _options: Record
       await refreshList();
       if (state.current === to) openNote(to);
       changed();
-    } catch (e) { alert("Could not move it: " + message(e)); }
+    } catch (e) { toast("Could not move it: " + message(e), { kind: "error" }); }
   }
   async function togglePin() {
     if (!state.current || !storage.pins) return;
@@ -528,7 +529,7 @@ export function library(root: HTMLElement, storage: AppStorage, _options: Record
       } catch (e) { total.skipped++; console.warn("Import: " + f.name + ": " + message(e)); }
     }
     await refreshList();
-    alert(importReport(total));
+    toast(importReport(total), { kind: "ok", ms: 7000 });
     if (total.notes || total.pictures) changed();
   });
   root.append(importer);
@@ -590,31 +591,39 @@ export function library(root: HTMLElement, storage: AppStorage, _options: Record
 
   // ---- Notes in a GitHub repository: how many changes wait, commit them, pull what changed elsewhere ----
   const sync = storage.sync;
-  countChanges = debounce(async () => {
-    if (!sync) return;
-    const n = await sync.status().then(s => s.added.length + s.changed.length + s.removed.length, () => 0);
+  function setChanges(n: number) {
     const badge = root.querySelector<HTMLElement>("[data-changes]")!;
     badge.textContent = String(n); badge.hidden = !n;
     A("commit").title = n ? n + " change" + (n > 1 ? "s" : "") + " to commit to GitHub" : "Nothing to commit";
+  }
+  countChanges = debounce(async () => {
+    if (!sync) return;
+    setChanges(await sync.status().then(s => s.added.length + s.changed.length + s.removed.length, () => 0));
   }, 800);
   async function gitError(e: unknown, what: string) {
-    if (sync && e instanceof sync.NeedSignIn) { if (confirm("Your GitHub sign-in ended. Sign in again? Your changes stay in this browser.")) sync.signIn(); return; }
-    if (sync && e instanceof sync.BehindError) { alert("GitHub has commits that are not here yet. Pull first, then commit."); return; }
-    alert(what + ": " + message(e));
+    if (sync && e instanceof sync.NeedSignIn) { toast("Your GitHub sign-in ended. Your changes stay in this browser.", { action: ["Sign in again", () => sync.signIn()] }); return; }
+    if (sync && e instanceof sync.BehindError) { toast("GitHub has commits that are not here yet: pull them first, then commit.", { action: ["⇣ Pull now", () => A("pull").click()] }); return; }
+    toast(what + ": " + message(e), { kind: "error" });
   }
+  async function afterChange() { await storage.refresh?.(); await refreshList(); if (state.current) await openNote(state.current, { keep: true }).catch(() => {}); }
   if (sync) {
     countChanges();
     A("commit").addEventListener("click", async () => {
       const s = await sync.status();
-      const n = s.added.length + s.changed.length + s.removed.length;
-      if (!n) { alert("Nothing to commit: GitHub has every change."); return; }
-      const lines = [...s.added.map(p => "+ " + p), ...s.changed.map(p => "~ " + p), ...s.removed.map(p => "− " + p)];
-      const v = await ask("Commit " + n + " change" + (n > 1 ? "s" : "") + " to " + sync.repo.owner + "/" + sync.repo.name, [
-        { name: "message", label: "What changed", value: sync.defaultMessage(s), preview: () => lines.slice(0, 12).join("\n") + (lines.length > 12 ? "\n… and " + (lines.length - 12) + " more" : "") },
-      ], "⇡ Commit");
-      if (!v) return;
+      if (!(s.added.length + s.changed.length + s.removed.length)) { toast("Nothing to commit: GitHub has every change.", { kind: "ok" }); return; }
+      const v = await commitDialog({
+        repo: sync.repo.owner + "/" + sync.repo.name, status: s, unused: await sync.unused(s), defaultMessage: sync.defaultMessage,
+        discard: async paths => { await sync.discard(paths); await afterChange(); countChanges(); },
+      });
+      if (!v) { countChanges(); return; }
       A("commit").setAttribute("disabled", "");
-      try { await sync.commit(v.message || sync.defaultMessage(s)); }
+      try {
+        const r = await sync.commit(v.message, v.paths);
+        const left = await sync.status().then(x => x.added.length + x.changed.length + x.removed.length, () => 0);
+        setChanges(left);
+        toast("Committed " + v.paths.length + " change" + (v.paths.length > 1 ? "s" : "") + " to " + sync.repo.owner + "/" + sync.repo.name + (left ? "; " + left + " still waiting." : "."),
+          { kind: "ok", action: r.commit ? ["View on GitHub", () => window.open(sync.url + "/commit/" + r.commit, "_blank", "noopener")] : undefined, ms: 6000 });
+      }
       catch (e) { await gitError(e, "Not committed"); }
       finally { A("commit").removeAttribute("disabled"); countChanges(); }
     });
@@ -622,11 +631,10 @@ export function library(root: HTMLElement, storage: AppStorage, _options: Record
       A("pull").setAttribute("disabled", "");
       try {
         const r = await sync.pull();
-        await storage.refresh?.();
-        await refreshList();
-        if (state.current) await openNote(state.current, { keep: true }).catch(() => {});
-        if (r.conflicts.length) alert("Changed both here and on GitHub, so your text was kept:\n" + r.conflicts.join("\n") + "\n\nGitHub's text is next to each, as a note ending in “.from-github”. Merge what you want, delete that note, then commit.");
-        else if (!r.taken.length) alert("Nothing new on GitHub.");
+        await afterChange();
+        if (r.conflicts.length) toast("Changed both here and on GitHub, so your text was kept. GitHub's is next to each, as a note ending in “.from-github”: merge what you want, delete that note, then commit.", { detail: r.conflicts, ms: 0 });
+        else if (r.taken.length) toast("Pulled " + r.taken.length + " change" + (r.taken.length > 1 ? "s" : "") + " from GitHub.", { kind: "ok", detail: r.taken });
+        else toast("Nothing new on GitHub.", { kind: "ok" });
       } catch (e) { await gitError(e, "Could not pull"); }
       finally { A("pull").removeAttribute("disabled"); countChanges(); }
     });

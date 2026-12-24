@@ -99,9 +99,14 @@ export function createEditor(options: EditorOptions) {
       autoTimer = window.setTimeout(() => save(true), 2000);
     });
   }
-  function renderPreview() {
+  async function renderPreview() {
+    const text = cm!.getValue();
+    // Pictures kept with the notes (browser storage, a folder, a GitHub working copy) have no web address: load them
+    // first, so the preview shows them as the reader does.
+    if (storage.files?.prefetch) await storage.files.prefetch(text).catch(() => {});
+    if (text !== cm!.getValue()) return;   // typed on meanwhile: the next preview comes
     const top = preview.scrollTop;
-    show(preview, cm!.getValue());
+    show(preview, text);
     preview.scrollTop = top;
   }
   const dirtyNow = () => !!(cur && cm && (cm.getValue() !== cur.saved || cur.metaDirty));
@@ -322,7 +327,9 @@ export function createEditor(options: EditorOptions) {
     // paragraph, list or table: it goes after them, and leaves the cursor on an empty line below it, so pressing the
     // button again makes a second block. A selection stays only when the block wraps it (the Code button).
     const fenced = !!asBlock && /^(```|~~~|\$\$)/.test(text);
-    if (fenced && c.somethingSelected() && !text.includes(c.getSelection())) c.setCursor(c.getCursor("to"));
+    // Any block (a picture, a table too) leaves a selection it does not wrap alone: the caption left selected after a
+    // picture is not replaced by the next picture, it goes after it.
+    if (asBlock && c.somethingSelected() && !text.includes(c.getSelection())) c.setCursor(c.getCursor("to"));
     if (fenced && !c.somethingSelected()) {
       let line = c.getCursor().line;
       const around = fences(c.getValue().split("\n")).find(f => line >= f.from && line <= f.to);
