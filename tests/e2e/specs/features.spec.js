@@ -49,7 +49,8 @@ test.describe("title and tags", () => {
     const input = noteTags(page).getByLabel("Add a tag", { exact: true });
     await input.fill("gamma");
     await input.press("Enter");
-    await input.press("Enter");   // Enter on the empty input commits
+    // Enter on the empty input commits (if the first Enter did not already: the input is gone then).
+    if (await input.count()) await input.press("Enter", { timeout: 3000 }).catch(() => {});
     await until(() => (read(disk(n.rel)) || "").includes("<!-- tags: beta, gamma -->"), "gamma is added");
     await expect(noteTags(page)).toContainText("#gamma");
   });

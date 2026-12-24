@@ -122,7 +122,12 @@ function chooseLocal(root: HTMLElement, gh: GitHubConfig | null = null, problem 
     root.querySelector(".mdd-start-brand")!.append(themeSwitch());
     const pick = (c: string) => root.querySelector<HTMLButtonElement>('[data-c="' + c + '"]')!;
     let last: Handle | null = null;
-    handles.get().then(h => { if (h) { last = h; pick("reopen").hidden = false; pick("reopen").querySelector("[data-name]")!.textContent = h.name; } });
+    // Comes after a moment: the start screen may be gone by then (a choice was already made).
+    handles.get().then(h => {
+      const b = h ? root.querySelector<HTMLButtonElement>('[data-c="reopen"]') : null;
+      if (!h || !b) return;
+      last = h; b.hidden = false; b.querySelector("[data-name]")!.textContent = h.name;
+    });
     fetch(new URL("samples.mdd.html", location.href), { method: "HEAD" }).then(r => { if (r.ok) pick("sample").hidden = false; }, () => {});
     pick("reopen").addEventListener("click", async () => {
       if (!last || (await last.requestPermission({ mode: "readwrite" })) !== "granted") return;
