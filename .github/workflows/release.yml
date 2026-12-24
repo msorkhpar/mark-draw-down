@@ -24,8 +24,8 @@ jobs:
       - name: Publish dist/ for the CDN as tag cdn-${{ github.ref_name }}
         run: |
           set -e
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
           tmp=$(mktemp -d)
           cp -r dist/. "$tmp/"
           cp LICENSE "$tmp/LICENSE"
