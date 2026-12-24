@@ -60,9 +60,11 @@ test("a read-only backend's list says so", async () => {
   assert.strictEqual((await w.list()).readOnly, undefined);
 });
 
-test("app/index.html is the page the build writes, loading dist/ by relative addresses", () => {
+test("app/index.html is the page the build writes, loading dist/ by relative, versioned addresses", () => {
   const page = fs.readFileSync(path.join(ROOT, "app", "index.html"), "utf8");
-  for (const f of ["dist/markdrawdown.css", "dist/markdrawdown.js", "dist/vendor/marked.umd.js"]) assert.ok(page.includes('"' + f + '"'), f);
+  // Each address carries the version, so a new release is never served from a browser's cache of the last one.
+  const v = "?v=" + JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")).version;
+  for (const f of ["dist/markdrawdown.css", "dist/markdrawdown.js", "dist/vendor/marked.umd.js"]) assert.ok(page.includes('"' + f + v + '"'), f + v);
   assert.match(page, /data-mode="auto"/);
   assert.match(page, /data-mdd-theme|mddTheme/);
   assert.strictEqual(page, I.pageHtml({ assets: "dist/", attrs: { "data-mode": "auto" }, head: '<link rel="icon" href="app/favicon.svg" type="image/svg+xml">\n' }));

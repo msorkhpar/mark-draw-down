@@ -189,4 +189,14 @@ export function palette(h: PaletteHost) {
     if (!grid.hidden) mark(pickR, pickC);
   });
   $("table-insert").addEventListener("click", () => insertTable(+rows.value, +cols.value));
+
+  // Esc closes what is on top: the table grid, then the palette, and only then the editor.
+  editor.addEventListener("keydown", e => {
+    if (e.key !== "Escape") return;
+    if (!grid.hidden) { grid.hidden = true; opener.setAttribute("aria-expanded", "false"); opener.focus(); }
+    else if (!pal.hidden) close();
+    else return;
+    e.preventDefault();
+    e.stopPropagation();
+  });
 }

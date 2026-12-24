@@ -491,8 +491,8 @@ export function library(root: HTMLElement, storage: AppStorage, _options: Record
   }
   function markDirty() { state.dirty = true; A("download").hidden = false; }
   function assets() {
-    const link = document.querySelector('link[href$="markdrawdown.css"]');
-    return storage.kind === "bundle" && link ? link.getAttribute("href")!.replace(/markdrawdown\.css$/, "") : cdnUrl(VERSION);
+    const link = document.querySelector('link[href*="markdrawdown.css"]');
+    return storage.kind === "bundle" && link ? link.getAttribute("href")!.replace(/markdrawdown\.css(\?.*)?$/, "") : cdnUrl(VERSION);
   }
   /** The export dialog (or `choice` as given): one note, a group or all, as a page or a zip. Read-only copies too. */
   async function exportNotes(choice?: ExportChoice) {

@@ -318,15 +318,24 @@ export function createEditor(options: EditorOptions) {
    * it meets other text. Then selects `pick` inside it, to type over, or leaves the cursor after it. */
   function place(text: string, pick?: string | null, asBlock?: boolean) {
     const c = cm!;
-    // A fenced block (a diagram, sketch, slideshow, code, $$ math) is never put inside another one, and leaves the cursor
-    // on an empty line after it, so the next button doesn't merge two blocks into one.
+    // A fenced block (a diagram, sketch, slideshow, code, $$ math) is never put inside another block, nor inside a
+    // paragraph, list or table: it goes after them, and leaves the cursor on an empty line below it, so pressing the
+    // button again makes a second block. A selection stays only when the block wraps it (the Code button).
     const fenced = !!asBlock && /^(```|~~~|\$\$)/.test(text);
+    if (fenced && c.somethingSelected() && !text.includes(c.getSelection())) c.setCursor(c.getCursor("to"));
     if (fenced && !c.somethingSelected()) {
-      const at = c.getCursor().line, around = fences(c.getValue().split("\n")).find(f => at >= f.from && at <= f.to);
-      if (around) c.setCursor({ line: around.to, ch: c.getLine(around.to).length });
+      let line = c.getCursor().line;
+      const around = fences(c.getValue().split("\n")).find(f => line >= f.from && line <= f.to);
+      if (around) line = around.to;
+      else while (c.getLine(line).trim() && line < c.lastLine() && c.getLine(line + 1).trim() && !/^(```|~~~)/.test(c.getLine(line + 1))) line++;
+      c.setCursor({ line, ch: c.getLine(line).length });
     }
-    // A block never splits the line the cursor is in: it goes after it.
-    if (asBlock && !c.somethingSelected()) c.setCursor({ line: c.getCursor().line, ch: c.getLine(c.getCursor().line).length });
+    // A block never splits the line the cursor is in, nor a table: it goes after it.
+    if (asBlock && !c.somethingSelected()) {
+      let line = c.getCursor().line;
+      if (/^\s*\|/.test(c.getLine(line))) while (line < c.lastLine() && /^\s*\|/.test(c.getLine(line + 1))) line++;
+      c.setCursor({ line, ch: c.getLine(line).length });
+    }
     const from = c.getCursor("from"), to = c.getCursor("to");
     let pre = "", post = "";
     if (asBlock) {

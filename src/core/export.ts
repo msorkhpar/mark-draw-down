@@ -59,6 +59,8 @@ b.replaceChildren(m)})()`;
 /** An MarkDrawDown page: the libraries, MarkDrawDown, and the app started on #markdrawdown-app. */
 export function pageHtml(o: PageOptions): string {
   const a = esc(String(o.assets || "").replace(/\/?$/, "/"));
+  // The version on every file's address: a release is a new address, so no browser keeps last release's files.
+  const v = "?v=" + encodeURIComponent(o.version || VERSION);
   const attrs = Object.entries(o.attrs || {}).map(([k, v]) => " " + k + '="' + esc(v) + '"').join("");
   return `<!DOCTYPE html>
 <html lang="en">
@@ -70,11 +72,11 @@ export function pageHtml(o: PageOptions): string {
 ${o.head || ""}${THEME_BOOT}
 <!-- Sketches load Excalidraw from esm.sh when one is on screen; React comes through this map. -->
 <script type="importmap">${JSON.stringify(IMPORT_MAP)}</script>
-${PAGE_STYLES.map(f => `<link rel="stylesheet" href="${a}${f}">`).join("\n")}
+${PAGE_STYLES.map(f => `<link rel="stylesheet" href="${a}${f}${v}">`).join("\n")}
 </head>
 <body class="markdrawdown-page">
 <div id="markdrawdown-app"${attrs}>${o.inside || ""}</div>
-${o.after ? o.after + "\n" : ""}${PAGE_SCRIPTS.map(f => `<script src="${a}${f}"></script>`).join("\n")}
+${o.after ? o.after + "\n" : ""}${PAGE_SCRIPTS.map(f => `<script src="${a}${f}${v}"></script>`).join("\n")}
 <script>${o.fallback ? `if(window.MarkDrawDown)MarkDrawDown.app(document.getElementById("markdrawdown-app"));else${FALLBACK(String(o.assets || ""))}` : 'MarkDrawDown.app(document.getElementById("markdrawdown-app"));'}</script>
 </body>
 </html>

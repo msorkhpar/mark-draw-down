@@ -126,4 +126,44 @@ test("block buttons pressed twice make two separate blocks", async ({ page }) =>
   expect(r.line, "cursor on an empty line").toBe("");
   expect(lines[r.at.line - 1], "right below a block").toBe("```");
   expect(lines[0], r.text).toBe("Intro line.");
+  // Right after a table (its first cell selected to type over), a diagram goes below the whole table.
+  await page.evaluate(() => { const cm = document.querySelector("dialog[open] .CodeMirror").CodeMirror; cm.setValue("Intro."); cm.setCursor({ line: 0, ch: 6 }); });
+  await page.locator('dialog[open] [data-mdd="table-open"]').click();
+  await page.locator("dialog[open] .tg-cell").nth(9).click();
+  if (!(await page.locator("dialog[open] .pal-diagram").first().isVisible())) await page.locator('dialog[open] .note-tools [data-palette="diagram"]').click();
+  await page.locator("dialog[open] .pal-diagram").first().click();
+  const t = await page.evaluate(() => document.querySelector("dialog[open] .CodeMirror").CodeMirror.getValue().split("\n"));
+  const rows = t.map((l, i) => l.startsWith("|") ? i : -1).filter(i => i >= 0);
+  expect(rows.length, t.join("\n")).toBeGreaterThan(2);
+  expect(rows[rows.length - 1] - rows[0], "table rows stay together: " + t.join("\n")).toBe(rows.length - 1);
+  expect(t.findIndex(l => l.startsWith("```mermaid")), t.join("\n")).toBeGreaterThan(rows[rows.length - 1]);
+  // A word selected inside a list (as the To do item leaves it) is not replaced, and the list stays whole.
+  await page.evaluate(() => { const cm = document.querySelector("dialog[open] .CodeMirror").CodeMirror; cm.setValue("- [ ] To do\n- [x] Done\n\nAfter."); cm.setSelection({ line: 0, ch: 6 }, { line: 0, ch: 11 }); });
+  await page.locator("dialog[open] .pal-diagram").first().click();
+  const u = await page.evaluate(() => document.querySelector("dialog[open] .CodeMirror").CodeMirror.getValue().split("\n"));
+  expect(u.slice(0, 3), u.join("\n")).toEqual(["- [ ] To do", "- [x] Done", ""]);
+  expect(u[3], u.join("\n")).toMatch(/^```mermaid/);
+});
+
+// Esc closes the layer on top: the table grid, then the palette, and only then the editor.
+test("Esc closes the table grid and the palette before the editor", async ({ page }) => {
+  await openApp(page, urls.write(), "welcome.md");
+  await page.locator('[data-a="edit"]').click();
+  const editor = page.locator("dialog.note-editor[open]");
+  await page.locator('dialog[open] [data-mdd="table-open"], dialog[open] .note-tools button:has-text("Table")').first().click();
+  const grid = page.locator('dialog[open] [data-mdd="table-grid"]');
+  await expect(grid).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(grid).toBeHidden();
+  await expect(editor).toBeVisible();
+  await page.locator('dialog[open] .note-tools [data-palette="diagram"]').click();
+  const pal = page.locator('dialog[open] [data-mdd="palette"]');
+  await expect(pal).toBeVisible();
+  await page.locator("dialog[open] .CodeMirror").click();
+  await page.keyboard.press("Escape");
+  await expect(pal).toBeHidden();
+  await expect(editor).toBeVisible();
+  await page.locator('dialog[open] [data-mdd="table-open"]').focus();
+  await page.keyboard.press("Escape");
+  await expect(editor).toBeHidden();
 });
