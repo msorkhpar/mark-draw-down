@@ -45,7 +45,8 @@ function fakeGitHub(o = {}) {
     const u = new URL(url, "https://api.github.com"), p = decodeURIComponent(u.pathname);
     calls.push(method + " " + u.pathname + u.search);
     const json = (status, body) => ({ status, body });
-    if ((headers.authorization || headers.Authorization) !== "Bearer " + token) return json(401, { message: "Bad credentials" });
+    const auth = headers.authorization || headers.Authorization;
+    if (auth !== "Bearer " + token && !(o.renewed && auth === "Bearer " + o.renewed())) return json(401, { message: "Bad credentials" });
     const body = bodyText ? JSON.parse(bodyText) : null;
     if (method === "GET" && p === "/user") return json(200, { login: "octo" });
     if (method === "GET" && p === "/user/installations") return json(200, { installations: [{ id: 7 }] });

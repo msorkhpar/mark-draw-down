@@ -13,7 +13,7 @@ const ROOT = path.join(__dirname, "..", "..", "..");
 const BASE = +(process.env.E2E_PORT_BASE || 4661) + 10;
 const P_APP = BASE, P_GH = BASE + 1, P_AUTH = BASE + 2;
 const APP = "http://127.0.0.1:" + P_APP + "/";
-let gh, servers = [], dir;
+let gh, servers = [], dir, renewed = 0, refreshNow = "ghr_" + "r".repeat(40);
 
 // One set of fake servers on fixed ports: the tests of this file run one after another.
 test.describe.configure({ mode: "serial" });
@@ -37,7 +37,7 @@ test.beforeAll(async () => {
   }, P_APP);
 
   // GitHub: the API, and a sign-in page that agrees at once and sends the user back with a code.
-  gh = fakeGitHub();
+  gh = fakeGitHub({ renewed: () => "user-token-" + renewed });   // a renewed token is good too
   gh.addRepo("octo/notes", { "welcome.md": "# Welcome\n\nFirst words.\n", "ideas/one.md": "# One\n", ".github/workflows/ci.yml": "on: push\n" });
   gh.addRepo("octo/not-given", { "secret.md": "# Not for the app\n" }, { granted: false });
   await listen((req, res) => {
@@ -56,7 +56,10 @@ test.beforeAll(async () => {
   const upstream = async (url, init) => {
     const body = new URLSearchParams(String(init.body));
     if (url.includes("siteverify")) return new Response(JSON.stringify({ success: body.get("response") === "turnstile-ok", hostname: "127.0.0.1" }));
-    if (body.get("code") === "good-code" && body.get("code_verifier")) return new Response(JSON.stringify({ access_token: "user-token", expires_in: 28800, refresh_token: "ghr_" + "r".repeat(40), refresh_token_expires_in: 15897600 }));
+    if (body.get("grant_type") === "refresh_token") return new Response(JSON.stringify(body.get("refresh_token") === refreshNow
+      ? { access_token: "user-token-" + ++renewed, expires_in: 28800, refresh_token: (refreshNow = "ghr_" + String(renewed).repeat(40)), refresh_token_expires_in: 15897600 }
+      : { error: "bad_refresh_token" }));
+    if (body.get("code") === "good-code" && body.get("code_verifier")) return new Response(JSON.stringify({ access_token: "user-token", expires_in: 28800, refresh_token: refreshNow, refresh_token_expires_in: 15897600 }));
     return new Response(JSON.stringify({ error: "bad_verification_code" }));
   };
   await listen(async (req, res) => {
@@ -104,6 +107,7 @@ async function signInAndOpen(page, repo = "octo/notes") {
   expect(page.url(), "no code left in the address").toBe(APP);
   const stored = await page.evaluate(() => ({ session: sessionStorage.getItem("markdrawdown/github"), local: Object.keys(localStorage).join(",") }));
   expect(stored.session).toContain("user-token");
+  expect(stored.session, "the renewing token is never stored").not.toContain("ghr_");
   expect(stored.local, "the token is never kept beyond this tab").not.toContain("markdrawdown/github\"");
   expect(await page.evaluate(() => localStorage.getItem("markdrawdown/github"))).toBeNull();
 
@@ -224,4 +228,138 @@ test("pictures in a repository: uploaded, shown, committed as files; one taken o
   await expect(page.locator("dialog.mdd-commit[open]")).toHaveCount(0);
   await expect(page.locator("[data-changes]")).toBeHidden();
   expect(gh.log("octo/pics").slice(1)).toEqual(["A picture from elsewhere", "First"]);
+});
+
+// A repository someone else can write to is untrusted input: every trick below must stay text or be dropped, in the
+// list, the reader, the editor's preview, search and the commit dialog. Any of them running sets top.__pwned (or
+// opens an alert), and none of the dangerous markup may reach the page.
+const P = "top.__pwned=1";
+const EVIL = [
+  "# Evil <img src=x onerror=" + P + ">",
+  "<!-- tags: <img src=x onerror=" + P + ">, ok -->",
+  "<script>" + P + "</script>",
+  "<img src=x onerror=\"" + P + "\">",
+  "<img/src=\"x\"/onerror=" + P + ">",
+  "<img src=\"x\" title=\"&quot; onerror=" + P + " x=&quot;\">",
+  "<img src=\"javascript:" + P + "\">",
+  "<details open ontoggle=\"" + P + "\"><summary>s</summary>d</details>",
+  "<svg onload=" + P + "><circle r=5 /></svg>",
+  "<math><mi xlink:href=\"javascript:" + P + "\">m</mi></math>",
+  "<iframe src=\"javascript:" + P + "\"></iframe>",
+  "<object data=\"javascript:" + P + "\"></object><embed src=\"javascript:" + P + "\">",
+  "<a href=\"javascript:" + P + "\">raw link</a>",
+  "<form action=\"javascript:" + P + "\"><button>go</button></form>",
+  "<base href=\"https://evil.example/\"><meta http-equiv=\"refresh\" content=\"0;url=javascript:" + P + "\">",
+  "<link rel=\"stylesheet\" href=\"https://evil.example/x.css\"><style>body{display:none}</style>",
+  "<div onmouseover=\"" + P + "\" style=\"position:fixed;inset:0\">cover</div>",
+  "[a](javascript:" + P + ") [b](JaVaScRiPt:" + P + ") [c](java&#x09;script:" + P + ") [d](  javascript:" + P + ")",
+  "[e](data:text/html,<script>" + P + "</script>) [f](vbscript:" + P + ")",
+  "<javascript:" + P + "> [ref][r]",
+  "",
+  "[r]: javascript:" + P,
+  "",
+  "![p](javascript:" + P + ") ![q](data:text/html;base64,PHNjcmlwdD50b3AuX19wd25lZD0xPC9zY3JpcHQ+) ![s](//evil.example/x.png)",
+  "",
+  "Math: $\\href{javascript:" + P + "}{click}$ and $\\htmlId{x}{y}$ and $\\url{javascript:" + P + "}$",
+  "",
+  "```\"><img src=x onerror=" + P + ">",
+  "</code></pre><img src=x onerror=" + P + ">",
+  "```",
+  "",
+  "`<img src=x onerror=" + P + ">`",
+  "",
+  "```mermaid",
+  "flowchart LR",
+  "  A[\"<img src=x onerror=" + P + ">\"] --> B",
+  "  click A \"javascript:" + P + "\"",
+  "  click B callback",
+  "```",
+  "",
+  "```slides",
+  "![<img src=x onerror=" + P + ">](javascript:" + P + ")",
+  "<img src=x onerror=" + P + ">",
+  "```",
+  "",
+].join("\n");
+
+test("an untrusted repository's notes never run script", async ({ page }) => {
+  gh.addRepo("octo/evil", { "evil.md": EVIL, "evil-2.md": "# Second\n\n" + EVIL });
+  const alerts = [];
+  page.on("dialog", d => { alerts.push(d.message()); d.dismiss(); });
+  page.allowHttp(404, /\/x$/);   // the tricks' <img src=x>, shown as harmless pictures that are not there
+  await signInAndOpen(page, "octo/evil");
+  const body = page.locator("[data-body]");
+  const clean = async (where, scope) => {
+    // Mermaid draws on its own time: wait for it before looking.
+    await page.waitForFunction(s => [...document.querySelectorAll(s + " .mermaid-diagram")].every(b => b.querySelector("svg, pre")), scope).catch(() => {});
+    const found = await page.evaluate(s => {
+      const root = document.querySelector(s), bad = [];
+      if (!root) return ["no " + s];
+      for (const e of root.querySelectorAll("*")) {
+        for (const a of e.attributes) {
+          if (/^on/i.test(a.name)) bad.push(e.tagName + " " + a.name);
+          if (/^(href|src|action|data|formaction|xlink:href)$/i.test(a.name) && /^\s*(javascript|vbscript|data:text)/i.test(a.value)) bad.push(e.tagName + " " + a.name + "=" + a.value);
+        }
+      }
+      for (const t of ["script", "iframe", "object", "embed", "form:not(dialog > form)", "base", "meta", "link", "style:not(svg style)"]) if (root.querySelector(t)) bad.push("<" + t + ">");
+      return bad;
+    }, scope);
+    expect(found, where + ": dangerous markup").toEqual([]);
+    expect(await page.evaluate(() => top.__pwned), where + ": script ran").toBeUndefined();
+  };
+
+  await expect(page.locator("[data-notes] > li")).toHaveCount(2);
+  await clean("the list", "[data-notes]");
+  await page.locator("[data-notes] > li").first().click();
+  await expect(body).toContainText("raw link");      // the raw HTML shows as text
+  await clean("the reader", "[data-body]");
+  await page.locator("[data-notes]").hover(); await body.hover();
+  await body.locator("summary").first().click().catch(() => {});
+  await body.locator("a").evaluateAll(as => as.forEach(a => a.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }))));
+
+  await page.locator('[data-a="edit"]').click();
+  await page.waitForFunction(() => document.querySelector("dialog[open] .note-preview")?.textContent.includes("raw link"));
+  await clean("the editor's preview", "dialog[open] .note-preview");
+  await page.locator('dialog.note-editor[open] button:has-text("Close")').click();
+
+  await page.locator('[data-a="q"]').fill("onerror");
+  await expect(page.locator("[data-notes] > li").first()).toBeVisible();
+  await clean("search results", "[data-notes]");
+  await page.locator('[data-a="q"]').fill("");
+
+  // The commit dialog, with a change to one of these notes waiting.
+  await page.locator("[data-notes] > li").first().click();
+  await page.locator('[data-a="edit"]').click();
+  await page.waitForFunction(() => document.querySelector("dialog[open] .CodeMirror"));
+  await page.evaluate(() => { const cm = document.querySelector("dialog[open] .CodeMirror").CodeMirror; cm.replaceRange("\nmore\n", { line: cm.lastLine() }); });
+  await saveClose(page);
+  await page.locator('[data-a="commit"]').click();
+  await expect(page.locator("dialog.mdd-commit[open]")).toBeVisible();
+  await clean("the commit dialog", "dialog.mdd-commit[open]");
+  await page.locator("dialog.mdd-commit[open]").getByRole("button", { name: "Cancel" }).click();
+
+  expect(alerts, "no alert opened").toEqual([]);
+  expect(await page.evaluate(() => top.__pwned)).toBeUndefined();
+});
+
+test("the renewing token lives in the page only: renews while the page is open, a reload asks to sign in again", async ({ page }) => {
+  await signInAndOpen(page);
+  const all = () => page.evaluate(() => JSON.stringify({ ...sessionStorage }) + JSON.stringify({ ...localStorage }));
+  expect(await all()).not.toContain("ghr_");
+  // The 8 hours are over: the next call renews through the helper, from memory.
+  const expire = () => page.evaluate(() => { const k = "markdrawdown/github", t = JSON.parse(sessionStorage.getItem(k)); t.expires = Date.now() - 1000; sessionStorage.setItem(k, JSON.stringify(t)); });
+  await expire();
+  const before = renewed;
+  await page.locator('[data-a="pull"]').click();
+  await expect.poll(() => renewed).toBe(before + 1);
+  await expect.poll(async () => JSON.parse(await page.evaluate(() => sessionStorage.getItem("markdrawdown/github"))).access).toBe("user-token-" + renewed);
+  expect(await all()).not.toContain("ghr_");
+  // After a reload nothing can renew it: once expired, the user is asked to sign in again (the changes stay).
+  await page.reload();
+  await page.locator('[data-c="github-last"]').click();
+  await expect(page.locator(".mdd-where")).toBeVisible();
+  await expire();
+  await page.locator('[data-a="pull"]').click();
+  await expect(page.locator(".mdd-toast .mdd-toast-text").last()).toContainText("sign-in ended");
+  expect(renewed).toBe(before + 1);
 });

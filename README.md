@@ -137,7 +137,15 @@ What MarkDrawDown can do with your GitHub account, and what it cannot:
   GitHub settings (Applications → Installed GitHub Apps).
 - Its permissions are **contents (read and write) and metadata (read)**. It cannot delete a repository, create one,
   change settings, or read anything else. It only ever adds commits; it never force-pushes.
-- The sign-in token stays in that browser tab and is sent only to GitHub (and, to renew it, to the sign-in helper).
+- The sign-in token (good for 8 hours) stays in that browser tab and is sent only to GitHub. The token that renews it
+  is never stored: it lives in the open page only and is sent only to the sign-in helper, so after a reload you sign
+  in again once the 8 hours are over. To cut every token off at once: GitHub settings → Applications → Authorized
+  GitHub Apps → MarkDrawDown → Revoke.
+- Notes from a repository are untrusted: HTML in them is limited to a few harmless tags, links to the web and mail,
+  diagrams and formulas to their safe modes, and sketches are shown as pictures. A test opens a repository full of
+  script-injection tricks and checks that none of them runs.
+- Give the app only repositories that hold notes. For more safety, protect the branch against force-pushes in the
+  repository's settings.
 
 #### Setting it up for your own copy
 

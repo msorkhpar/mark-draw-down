@@ -2,8 +2,10 @@
 // worker/auth-worker.js, for the one step that needs the app's secret), a list of the repositories the user gave the
 // app, and a working copy in this browser that commits to the repository.
 //
-// The token is kept for this browser tab only (sessionStorage) and is sent to nobody but api.github.com and, to renew
-// it, the helper. It reaches only the repositories the user picked when installing the app, and cannot delete one.
+// The token (8 hours) is kept for this browser tab only (sessionStorage) and is sent to nobody but api.github.com.
+// The token that renews it (months) is never stored: it lives in this page's memory, is sent only to the helper, and
+// is gone on a reload (then, once the 8 hours are over, the user signs in again). The tokens reach only the
+// repositories the user picked when installing the app, and cannot delete one.
 import * as G from "../core/github";
 import { esc } from "../core/text";
 import { browserBackend } from "./backends";
@@ -19,7 +21,9 @@ export interface GitHubConfig {
   /** For tests: other API and sign-in addresses. */
   api?: string; authorize?: string;
 }
-interface Tokens { access: string; expires: number; refresh?: string; refreshExpires?: number; login?: string }
+interface Tokens { access: string; expires: number; login?: string }
+/** The renewing token: in memory only, never in any storage. */
+let renewal: { token: string; expires?: number } | null = null;
 
 const TOKENS = "markdrawdown/github", SIGNIN = "markdrawdown/github-signin", LAST = "markdrawdown/github-last";
 const baseKey = (r: G.Repo) => "markdrawdown/github-base:" + r.owner + "/" + r.name + "@" + r.branch;
@@ -38,15 +42,18 @@ const random = (n: number) => b64url(crypto.getRandomValues(new Uint8Array(n)));
 const readJson = <T>(s: Storage, k: string): T | null => { try { return JSON.parse(s.getItem(k) || "null"); } catch { return null; } };
 
 function saveTokens(t: { access_token: string; expires_in?: number; refresh_token?: string; refresh_token_expires_in?: number }, login?: string) {
-  const now = Date.now(), tokens: Tokens = {
-    access: t.access_token, expires: t.expires_in ? now + t.expires_in * 1000 : now + 8 * 3600e3,
-    refresh: t.refresh_token, refreshExpires: t.refresh_token_expires_in ? now + t.refresh_token_expires_in * 1000 : undefined, login,
-  };
+  const now = Date.now(), tokens: Tokens = { access: t.access_token, expires: t.expires_in ? now + t.expires_in * 1000 : now + 8 * 3600e3, login };
+  renewal = t.refresh_token ? { token: t.refresh_token, expires: t.refresh_token_expires_in ? now + t.refresh_token_expires_in * 1000 : undefined } : null;
   sessionStorage.setItem(TOKENS, JSON.stringify(tokens));
   return tokens;
 }
+// Sessions from before the renewing token left storage: take it out.
+try {
+  const old = typeof sessionStorage !== "undefined" ? readJson<Record<string, unknown>>(sessionStorage, TOKENS) : null;
+  if (old && "refresh" in old) { delete old.refresh; delete old.refreshExpires; sessionStorage.setItem(TOKENS, JSON.stringify(old)); }
+} catch { /* no storage */ }
 export const signedIn = () => !!readJson<Tokens>(sessionStorage, TOKENS);
-export function signOut() { sessionStorage.removeItem(TOKENS); }
+export function signOut() { sessionStorage.removeItem(TOKENS); renewal = null; }
 
 /** To GitHub's sign-in page; it comes back to this page with ?code=…&state=… */
 export async function signIn(cfg: GitHubConfig) {
@@ -113,8 +120,8 @@ function tokenSource(cfg: GitHubConfig) {
     const t = readJson<Tokens>(sessionStorage, TOKENS);
     if (!t) throw new NeedSignIn();
     if (t.expires > Date.now() + 60e3) return t.access;
-    if (!t.refresh || (t.refreshExpires && t.refreshExpires < Date.now())) { signOut(); throw new NeedSignIn(); }
-    renewing ||= helper(cfg, "/refresh", { refresh_token: t.refresh }).then(d => saveTokens(d, t.login).access, e => { signOut(); throw new NeedSignIn(String(e.message || e)); }).finally(() => { renewing = null; });
+    if (!renewal || (renewal.expires && renewal.expires < Date.now())) { signOut(); throw new NeedSignIn(); }
+    renewing ||= helper(cfg, "/refresh", { refresh_token: renewal.token }).then(d => saveTokens(d, t.login).access, e => { signOut(); throw new NeedSignIn(String(e.message || e)); }).finally(() => { renewing = null; });
     return renewing;
   };
 }

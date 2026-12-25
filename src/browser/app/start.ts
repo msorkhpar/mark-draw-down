@@ -5,6 +5,7 @@
 // element.dataset.mode: "auto" (server if there is one, else local) or "bundle".
 import { PAGE_HEADER, REPO_URL } from "../../core/config";
 import { readBundle } from "../../core/export";
+import { esc } from "../../core/text";
 import { DEMO_HTML, showDemo } from "./demo";
 import { memoryBackend } from "../../core/memory-backend";
 import { notesStore } from "../../core/notes-store";
@@ -91,7 +92,7 @@ export async function app(root: HTMLElement, options: Record<string, unknown> = 
 async function fromGitHub(root: HTMLElement, gh: GitHubConfig, repo?: ReturnType<typeof lastRepo>): Promise<AppStorage> {
   const chosen = repo || await pickRepo(root, gh);
   if (!chosen) return chooseLocal(root, gh, "");
-  root.innerHTML = '<div class="mdd-start"><div class="mdd-start-card"><p>Opening ' + chosen.owner + "/" + chosen.name + "…</p></div></div>";
+  root.innerHTML = '<div class="mdd-start"><div class="mdd-start-card"><p>Opening ' + esc(chosen.owner + "/" + chosen.name) + "…</p></div></div>";
   const { backend, sync } = await openRepo(gh, chosen);
   const s = await local(backend, "github", chosen.owner + "/" + chosen.name);
   return Object.assign(s, { sync });
